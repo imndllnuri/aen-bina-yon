@@ -97,11 +97,20 @@ describe('Kişisel bilgiler', () => {
 describe('E-posta bildirimleri', () => {
   const boxes = () => ['Borç ve ödemeler', 'Duyurular', 'Taleplerim'].map((name) => screen.getByRole('checkbox', { name: new RegExp(name) }))
 
-  it('says honestly that nothing is sent yet', async () => {
+  it('says honestly which e-mails are sent: money and announcements yes, requests not yet', async () => {
     open()
     await screen.findByLabelText(/Ad soyad/)
-    expect(screen.getByText(/E-posta gönderimi henüz açık değil/)).toBeInTheDocument()
-    expect(screen.getByText(/yalnızca kaydedilir/)).toBeInTheDocument()
+    const note = screen.getByText((_, el) => el?.tagName === 'P' && /Yönetim e-posta göndermeyi açtıysa/.test(el.textContent ?? '')).textContent ?? ''
+    expect(note).toMatch(/borç ve ödemeler ile duyurular için e-posta alırsınız/)
+    expect(note).toMatch(/Talepler için e-posta henüz gönderilmez/)
+    expect(note).toMatch(/zil.*her zaman açıktır/)
+    expect(screen.queryByText(/yalnızca kaydedilir/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/E-posta gönderimi henüz açık değil/)).not.toBeInTheDocument()
+  })
+  it('tells at the requests choice that no e-mail is sent for it yet', async () => {
+    open()
+    await screen.findByLabelText(/Ad soyad/)
+    expect(screen.getByText(/e-posta henüz gönderilmiyor, yalnızca zil bildirimi gelir/)).toBeInTheDocument()
   })
   it('shows a choice that was never made as ON', async () => {
     open()

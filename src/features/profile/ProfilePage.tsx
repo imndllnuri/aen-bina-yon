@@ -109,7 +109,7 @@ function PrefsCard({ profile }: { profile: MyProfile }) {
       <CardContent>
         <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
           <p className="rounded-lg border border-highlight/50 bg-highlight/10 p-3 text-sm">
-            E-posta gönderimi henüz açık değil. Seçimleriniz şimdiden <b>yalnızca kaydedilir</b>; gönderim başladığında bunlara uyulur. Sitedeki zil (Bildirimler) her zaman açıktır.
+            Yönetim e-posta göndermeyi açtıysa <b>borç ve ödemeler</b> ile <b>duyurular</b> için e-posta alırsınız; aşağıdaki seçimlerinize uyulur. <b>Talepler</b> için e-posta henüz gönderilmez (yalnızca zil bildirimi gelir). Sitedeki zil (Bildirimler) her zaman açıktır.
           </p>
           <div className="space-y-3">
             {PREF_KEYS.map((key) => (

@@ -794,6 +794,17 @@ isOneToOne: false
 "delete_charge_type":
 { Args: { "p_id": string }; Returns: undefined
                            },
+"email_check_token":
+{ Args: { "p_token": string }; Returns: boolean
+                           },
+"email_claim_batch":
+{ Args: { "p_daily_cap": number,"p_max_sends": number }; Returns: {
+              "attempts": number,"body": string,"category": string,"from_address": string,"from_name": string,"kind": string,"link": string,"reply_to": string,"row_id": string,"send_id": string,"title": string,"to_email": string,"to_name": string
+            }[]
+                           },
+"email_finish":
+{ Args: { "p_delay_seconds": number,"p_error": string,"p_provider_ref": string,"p_result": string,"p_send_id": string }; Returns: undefined
+                           },
 "generate_recurring_batch":
 { Args: { "p_plan": string }; Returns: string
                            },
@@ -801,6 +812,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "bank": string,"company_id": string,"holder": string,"iban": string
             }[]
+                           },
+"get_email_status":
+{ Args: { "p_company": string }; Returns: Json
                            },
 "get_receipt":
 { Args: { "p_payment": string }; Returns: {
@@ -905,6 +919,9 @@ isOneToOne: false
                            },
 "save_company_settings":
 { Args: { "p_commission_payer": string,"p_company": string,"p_due_day": number,"p_fee_pct": Json,"p_grace_days": number,"p_late_fee_method": string,"p_late_fee_rate": number,"p_ydo_rate": number }; Returns: undefined
+                           },
+"save_email_settings":
+{ Args: { "p_company": string,"p_enabled": boolean,"p_from_address": string,"p_from_name": string,"p_reply_to": string }; Returns: undefined
                            },
 "save_my_notification_prefs":
 { Args: { "p_prefs": Json }; Returns: Json

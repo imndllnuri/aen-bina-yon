@@ -19,6 +19,7 @@ import { chargeTypeSchema, companySchema, rulesSchema, SPLIT_LABEL, type ChargeT
 import { useAllChargeTypes, useCompany, useRefreshSettings } from '@/features/settings/queries'
 import type { AdminSite } from './api'
 import { BankAccountsCard } from './components/BankAccountsCard'
+import { EmailSettingsCard } from './components/EmailSettingsCard'
 import { CheckboxField } from './components/CheckboxField'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { SiteGate } from './components/SiteGate'
@@ -344,6 +345,7 @@ function SettingsContent({ site }: { site: AdminSite }) {
         </>
       )}
       <BankAccountsCard site={site} />
+      <EmailSettingsCard companyId={site.companyId} />
       <ChargeTypesCard companyId={site.companyId} />
       <p className="rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
         Henüz yok (sonraya bırakıldı): talep kategorilerini düzenleme, mesaj şablonları, firma logosu, yönetici davet etme. Ödemenin “deneme / gerçek” anahtarı güvenlik gereği bu ekrandan değiştirilemez.

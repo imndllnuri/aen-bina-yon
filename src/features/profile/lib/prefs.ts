@@ -1,4 +1,5 @@
-// The e-mail choices of a person. They are STORED now (profiles.notify_prefs); e-mail sending starts in a later slice.
+// The e-mail choices of a person (profiles.notify_prefs). Since slice 15 the groups finance and announcements are really sent (when the
+// company switched e-mail on); requests are stored but not sent yet (bell only).
 // A choice that was never made counts as ON: these are service messages (a new charge, a payment, an answer to your request).
 // The bell inside the site is always on and has no switch.
 
@@ -9,7 +10,7 @@ export type Prefs = Partial<Record<PrefKey, boolean>>
 export const PREF_LABEL: Record<PrefKey, { label: string; hint: string }> = {
   email_finance: { label: 'Borç ve ödemeler', hint: 'Yeni borç, ödeme makbuzu, havale bildiriminizin sonucu' },
   email_announcements: { label: 'Duyurular', hint: 'Yönetimin yayınladığı duyurular' },
-  email_requests: { label: 'Taleplerim', hint: 'Talebinizin durumu ve yönetimin yanıtları' },
+  email_requests: { label: 'Taleplerim', hint: 'Talebinizin durumu ve yönetimin yanıtları (e-posta henüz gönderilmiyor, yalnızca zil bildirimi gelir)' },
 }
 
 /** What the database holds, as a clean object: only the known keys, only true / false. */
