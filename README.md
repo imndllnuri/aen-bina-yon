@@ -50,6 +50,7 @@ use the **local** database unless you add `--remote`.
 | `supabase/migrations/0011_contact_messages.sql` | the public contact form: `contact_messages` (visitors insert four columns only; admins read, answer and delete; see "Public pages" below) |
 | `supabase/migrations/0012_admins.sql` | managing admins: `site_members` can no longer be written from the browser; `list_site_admins`, `add_site_admin`, `remove_site_admin`; the audit log names the person of an admin change (see "Yöneticiler" below) |
 | `supabase/migrations/0013_late_fees.sql` | the late-fee engine: two columns on `charges`, the formula `private.late_fee_amount`, `preview_late_fees` (writes nothing), `apply_late_fees`, guards on debts that have fee lines, a clearer bell text (see "Gecikme tazminatı" below) |
+| `supabase/migrations/0014_email.sql` | e-mail notifications: the private queue `email_outbox`, the trigger that queues one e-mail per bell message (money and announcements), the checks made again at send time, `email_claim_batch` / `email_finish` / `email_check_token` (service role only), the pg_cron timer, `save_email_settings` and `get_email_status` (see "E-posta bildirimleri" below) |
 | `supabase/functions/invite-resident/` | Edge Function: an admin invites a resident and gets a one-time link (see below) |
 | `supabase/seed.sql` | Demo site: 2 blocks, 16 units (local `db reset` only) |
 | `supabase/tests/database/` | pgTAP tests: who can see and change what (RLS) |
@@ -457,6 +458,62 @@ debt. You untick what you do not want and press **Onayla ve yaz**. **Nothing is 
 - **Limits written down:** a run above 10 000 000 TL is refused (`amount_too_large`); the legal texts say 5 % a month (KMK md. 20): the page warns when the
   rate is above 5 or the "started month" method is used, and the texts are drafts that a lawyer must check. The lock in `apply_late_fees` cannot be
   proved from one session (two sessions at once), so it has no break test.
+
+### E-posta bildirimleri: e-mail notifications (slice 15)
+
+Card: **Ayarlar > E-posta bildirimleri** (switch, sender name and address, a test button, and a status panel). The e-mails go through **Brevo**
+(chosen by the user). Two groups are sent: **money** (new debt, payment receipt, cancelled payment, havale notice and its result) and
+**announcements**. **Requests are bell-only** (the `email_requests` choice on the Profil page is stored but not used yet).
+
+- **How it works.** A trigger on `public.notifications` queues one row in `private.email_outbox` for every bell message of those two groups
+  (same person, same text). Every minute the database (pg_cron + pg_net) calls the Edge Function `send-emails`, which takes the rows that are due
+  (`email_claim_batch`), sends **one e-mail per person and group** (a late-fee run makes ONE e-mail, not ten), and reports each result back
+  (`email_finish`). Nobody can read or write the queue from a browser; it is in the `private` schema without grants.
+- **Off by default.** Nothing is queued until the admin switches it on (`companies.settings.email.enabled`, with a sender name and address). The first
+  switch-on does not send old messages. A resident can switch each group off on the Profil page (a choice never made counts as ON).
+- **Who gets e-mail.** Only an **active** person who **finished the invite page** (KVKK text accepted) and has an address.
+- **The delay is on purpose.** A new-debt e-mail waits **16 minutes** (the batch undo window is 15): delete a wrong batch in time and nobody gets
+  an e-mail. Other e-mails wait 2 minutes; an announcement with a start time waits for it. Deleting the unread bell message cancels the e-mail.
+- **Everything is checked again when a row is claimed** (a read bell message is not deleted, so it cannot be the only guard): the company is still on,
+  the person is still active, consenting and not opted out, and the **source still exists** (debt not cancelled, payment not cancelled, announcement
+  still published, notice still in the same state). A row that fails a check is cancelled with a short reason (`source_gone`, `opted_out`, ...).
+- **A problem of the provider does not cost messages.** 401 (bad key), 402 (account not active), 403, 429 (rate limit) and a complaint about the sender are
+  **account-level**: the run stops, every waiting row stays (no try is used up) and the status panel shows the error. Only a 400 about one message fails
+  that message. A 5xx or no answer is retried with growing waits (1 min, 5, 15, 1 h, 3 h; five tries). The daily cap (default 250, Brevo free = 300) counts
+  e-mails, not rows. A retry resends **the same rows** under the same `send_id`.
+- **Safety of the timer.** The cron call carries a random token made inside the database (Vault, `email_cron_secret`); it can only say "process the
+  queue". The **project's secret key is never stored in the database** (Supabase's own example does that: we do not). The function address is a Vault
+  secret (`email_function_url`) set **once per environment**, so a local database never calls production.
+
+**Set-up (once; the user does the secret steps in their own terminal, never in a chat):**
+
+1. In Brevo: create an account, add and **verify the sender** (Senders), and create an **API key** (SMTP & API > API keys).
+2. In a normal terminal window (not inside Claude Code, so the key never enters a chat or a transcript):
+   `npx supabase secrets set BREVO_API_KEY=<the key>`. Optional: `SITE_URL` (links in the e-mails, default the Pages address), `EMAIL_DAILY_CAP`.
+3. Deploy the function (needs `--yes` in agent mode): `npx supabase functions deploy send-emails`. It has `verify_jwt = false` (see `config.toml`): the cron
+   call has no login, so the function checks the token (run) or the login (test) itself.
+4. Tell the database the address of the function, once: in the SQL Editor
+   `select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/send-emails', 'email_function_url');`
+5. In the portal: Ayarlar > E-posta bildirimleri: sender name, the **verified** sender address, Kaydet, **Test e-postası gönder** (it mails only the
+   admin's own address), and only then switch **E-posta göndermeyi aç** on.
+
+**Supabase's own e-mails (invite link, password reset) are a different thing and a readiness gap.** The built-in Supabase mail service is heavily
+rate-limited and only for team members. Before real residents use "forgot password", set a custom SMTP in the Supabase dashboard (Authentication >
+Emails > SMTP) with the SMTP login and an **SMTP key** from Brevo (not the API key); the Brevo free daily limit (300) is **shared** with the
+notifications. Not part of this slice's code.
+
+**Testing:** `npm test` (107 logic tests of the function); `npx supabase test db` (154+ checks of the queue, the claim and the settings, on a fresh
+`db reset`); `npm run test:emails` calls the real function through the real API against a **fake Brevo** on this computer (71 checks, including the whole
+cron > pg_net > gateway > function chain). Start the local stack for it with
+`BREVO_API_KEY=local-test-key-not-real BREVO_API_URL=http://<docker gateway>:18099/v3 SITE_URL=http://localhost:5173/aen-bina-yon/ npx supabase start ...`
+(the gateway is `docker network inspect supabase_network_aen-bina-yon --format '{{(index .IPAM.Config 0).Gateway}}'`). After changing function code run
+`docker restart supabase_edge_runtime_aen-bina-yon`. `scripts/dev/browser-s15.mjs` is the real-browser check. Two things the integration test taught:
+the API refuses an `UPDATE`/`DELETE` **without WHERE** (pgTAP as superuser cannot see it), and an **empty** environment value must count as "not set".
+
+**Known limits:** requests are not e-mailed; no bounce or complaint handling (Brevo's own dashboard shows them); in the rare case that an answer is lost a
+message can arrive twice but is never lost; the footer links to the Profil page (there is no one-click unsubscribe header); the daily cap is a setting of
+the function, not of the database; **Brevo becomes a data processor: the KVKK text must name it before the switch is turned on (a lawyer item, the texts are
+drafts)**; to look at the queue: `select status, count(*) from private.email_outbox group by 1;` (no addresses in the status panel).
 
 ### Testing havale notices on the hosted demo
 

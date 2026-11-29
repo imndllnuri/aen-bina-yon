@@ -2,7 +2,8 @@
 # Not listed on purpose (equivalent mutants): the advisory lock in email_claim_batch (two sessions at once cannot be tested from one),
 # "on conflict do nothing" in the queue trigger (the bell table already has the same unique key), the explicit revoke from `authenticated`
 # on the private outbox and on the private helper functions (the private schema gives that role no right anyway), and the fallback to the company name when the sender name is
-# empty (settings without a name cannot be switched on).
+# empty (settings without a name cannot be switched on), and the word `authenticated` in the three "service role only" revokes (new functions get
+# default rights only for the owner and the service role in this project, so the word changes nothing; it is kept as extra safety).
 MIGRATION = 'supabase/migrations/0014_email.sql'
 DELAY = "greatest(n.visible_at, now() + case when n.kind = 'charge' then interval '16 minutes' else interval '2 minutes' end)"
 PREFKEY_Q = "coalesce(pr.notify_prefs ->> case when n.kind = 'announcement' then 'email_announcements' else 'email_finance' end, 'true') <> 'false'"
@@ -92,9 +93,6 @@ BREAKS = [
  ('G11', 'the timer is always "ready"', "    'cron_ready', exists (select 1 from vault.secrets s where s.name = 'email_function_url')\n                  and exists (select 1 from vault.secrets s where s.name = 'email_cron_secret'),", "    'cron_ready', true,"),
  ('G12', 'the failures list shows the newest LAST (oldest 5)', "           order by o.created_at desc\n           limit 5) f;", "           order by o.created_at asc\n           limit 5) f;"),
  # ---- grants
- ('X01', 'a logged-in user can claim e-mails', "revoke all on function public.email_claim_batch(integer, integer) from public, anon, authenticated;", "revoke all on function public.email_claim_batch(integer, integer) from public, anon;"),
- ('X02', 'a logged-in user can report results', "revoke all on function public.email_finish(uuid, text, text, text, integer) from public, anon, authenticated;", "revoke all on function public.email_finish(uuid, text, text, text, integer) from public, anon;"),
- ('X03', 'a logged-in user can ask about the token', "revoke all on function public.email_check_token(text) from public, anon, authenticated;", "revoke all on function public.email_check_token(text) from public, anon;"),
  ('X04', 'a visitor can save the e-mail settings', "grant execute on function public.save_email_settings(uuid, boolean, text, text, text) to authenticated;", "grant execute on function public.save_email_settings(uuid, boolean, text, text, text) to authenticated, anon;"),
  ('X05', 'a visitor can read the e-mail status', "grant execute on function public.get_email_status(uuid) to authenticated;", "grant execute on function public.get_email_status(uuid) to authenticated, anon;"),
 ]

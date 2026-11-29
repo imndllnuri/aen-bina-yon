@@ -35,6 +35,11 @@ describe('saveEmailSettings', () => {
     await saveEmailSettings('c1', values)
     expect(client.rpc).toHaveBeenCalledWith('save_email_settings', { p_company: 'c1', p_enabled: true, p_from_name: 'Site X', p_from_address: 'bildirim@ornek.com', p_reply_to: '' })
   })
+  it('sends "off" as off and a reply address as it is (not fixed values)', async () => {
+    client.rpc.mockResolvedValue({ data: null, error: null })
+    await saveEmailSettings('c1', { enabled: false, fromName: 'Site Y', fromAddress: 'y@ornek.com', replyTo: 'yanit@ornek.com' })
+    expect(client.rpc).toHaveBeenCalledWith('save_email_settings', { p_company: 'c1', p_enabled: false, p_from_name: 'Site Y', p_from_address: 'y@ornek.com', p_reply_to: 'yanit@ornek.com' })
+  })
   it('throws what the database says', async () => {
     client.rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'email_incomplete' } })
     await expect(saveEmailSettings('c1', values)).rejects.toMatchObject({ message: 'email_incomplete' })

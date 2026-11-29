@@ -38,7 +38,8 @@ const raw = (over: Record<string, unknown> = {}) => ({
 describe('parseRequest', () => {
   it('knows "run"', () => expect(parseRequest({ action: 'run' })).toEqual({ ok: true, value: { action: 'run' } }))
   it('knows "test" with a company id, which it makes lower case', () => {
-    expect(parseRequest({ action: 'test', companyId: SEND.toUpperCase() })).toEqual({ ok: true, value: { action: 'test', companyId: SEND } })
+    const id = 'abcdef01-2345-4678-9abc-def012345678'   // has letters, so upper and lower case really differ
+    expect(parseRequest({ action: 'test', companyId: id.toUpperCase() })).toEqual({ ok: true, value: { action: 'test', companyId: id } })
   })
   it.each([
     ['a text', 'run'], ['null', null], ['an array', ['run']], ['no action', {}], ['an unknown action', { action: 'send' }],
@@ -179,6 +180,7 @@ describe('buildEmail', () => {
     expect(html).not.toContain('<img')
     expect(html).not.toContain('<script')
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;')
+    expect(html).toContain('<b>&lt;b&gt;x&lt;/b&gt;</b>')   // the title is escaped too
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
   })
   it('has a footer with the company name and a link to the preferences on the Profil page', () => {

@@ -38,6 +38,7 @@ check('the slice 11 page is in the live bundle (Profilim, E-posta bildirimleri, 
 check('the slice 12 pages are in the live bundle (Bize yazın, Haritada aç, Çerez Politikası, Mesafeli Satış Sözleşmesi, Sıkça Sorulan Sorular, Neler dahil?)', all(x in text for x in ['Bize yazın', 'Haritada aç', 'Çerez Politikası', 'Mesafeli Satış Sözleşmesi', 'Sıkça Sorulan Sorular', 'Neler dahil?', 'İletişim Mesajları']))
 check('the slice 13 page is in the live bundle (Yönetici davet et, Yöneticiliği kaldır, Davet bekliyor)', all(x in text for x in ['Yönetici davet et', 'Yöneticiliği kaldır', 'Davet bekliyor']))
 check('the slice 14 page is in the live bundle (Gecikme Tazminatı, Onayla ve yaz, Fazla yazılmış tazminatlar)', all(x in text for x in ['Gecikme Tazminatı', 'Onayla ve yaz', 'Fazla yazılmış tazminatlar']))
+check('the slice 15 card is in the live bundle (E-posta bildirimleri, Test e-postası gönder)', all(x in text for x in ['E-posta bildirimleri', 'Test e-postası gönder']))
 check('NO secret key in the live bundle', not re.search(r'sb_secret_[A-Za-z0-9_-]{16,}', text))
 check('no service_role key in the live bundle', 'service_role' not in text)
 
@@ -149,6 +150,20 @@ for method, body in [('POST', {'late_fee_source_id': UUID}), ('PATCH', {'late_fe
     path = 'charges' if method == 'POST' else 'charges?id=not.is.null'
     st, b, _ = get(f'{API}/rest/v1/{path}', H, method, json.dumps(body).encode())
     check(f'a visitor cannot {method} the late-fee columns (HTTP {st})', st in (401, 403), b[:120])
+
+print('11. SLICE 15: A VISITOR CANNOT TOUCH THE E-MAIL QUEUE')
+rpc_group('   (functions)', {
+  'email_claim_batch': {'p_max_sends': 1, 'p_daily_cap': 1},
+  'email_finish': {'p_send_id': UUID, 'p_result': 'sent', 'p_provider_ref': None, 'p_error': None, 'p_delay_seconds': 0},
+  'email_check_token': {'p_token': 'x'},
+  'save_email_settings': {'p_company': UUID, 'p_enabled': False, 'p_from_name': None, 'p_from_address': None, 'p_reply_to': None},
+  'get_email_status': {'p_company': UUID}})
+# the sender function must refuse a call without the cron token or a login (it is refused BEFORE any work: nothing is sent or changed)
+for body in ({'action': 'run'}, {'action': 'test', 'companyId': UUID}):
+    st, b, _ = get(f'{API}/functions/v1/send-emails', {'content-type': 'application/json'}, 'POST', json.dumps(body).encode())
+    check(f'send-emails refuses {body["action"]} without a token or a login (HTTP {st})', st in (401, 403), b[:120])
+st, b, _ = get(f'{API}/functions/v1/send-emails', {'content-type': 'application/json', 'x-cron-secret': 'not-the-token'}, 'POST', b'{"action":"run"}')
+check(f'send-emails refuses run with a wrong token (HTTP {st})', st in (401, 403), b[:120])
 
 print(f'\nRESULT: {ok} passed, {fail} failed')
 sys.exit(1 if fail else 0)

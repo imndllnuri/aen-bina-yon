@@ -9,7 +9,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(157);
+select plan(162);
 
 -- NOTE: the API connections of Supabase refuse an UPDATE or DELETE without WHERE (the safeupdate extension). That cannot be switched on inside a
 -- test, so scripts/test-send-emails.mjs (which calls the functions through the real API) is what proves this. Every UPDATE/DELETE has a WHERE.
@@ -207,6 +207,7 @@ select private.notify(tt.u('ST'), 'charge', 'Yeni borç', 'x', '/borclarim', 'ch
 select is(tt.n('profile_id = ''' || tt.u('ST') || ''''), 0, 'a person who belongs to no company with e-mail on gets none');
 select private.notify(tt.u('NC'), 'charge', 'Yeni borç', 'x', '/borclarim', 'charge:' || tt.cid(1) || ':nc', null);
 select is((select count(*)::integer from public.notifications where profile_id = tt.u('NC') and event_key = 'charge:' || tt.cid(1) || ':nc'), 1, 'the bell message of that person is written (the bell does not care)');
+select is(tt.n('profile_id = ''' || tt.u('NC') || ''''), 0, '...but NO e-mail row is queued for a person who never finished the invite page');
 update public.profiles set email = null where id = tt.x(12);
 select private.notify(tt.x(12), 'charge', 'Yeni borç', 'x', '/borclarim', 'charge:' || tt.cid(1) || ':x12', null);
 select is(tt.n('profile_id = ''' || tt.x(12) || ''' and event_key like ''%:x12'''), 0, 'a person without an address gets none');
@@ -340,6 +341,7 @@ select tt.mk('ok_hnew', tt.x(10), 'havale_new', 'notice:a2000000-0000-0000-0000-
 select tt.mk('gone_hnew', tt.x(11), 'havale_new', 'notice:a2000000-0000-0000-0000-0000000000b3');       -- b3 is cancelled
 select tt.mk('ok_hrej', tt.x(12), 'havale_rejected', 'notice-result:a2000000-0000-0000-0000-0000000000b2');
 select tt.mk('gone_happ', tt.u('OW'), 'havale_approved', 'notice-result:a2000000-0000-0000-0000-0000000000b2');   -- b2 was rejected, not approved
+select tt.mk('gone_hrej', tt.x(1), 'havale_rejected', 'notice-result:a2000000-0000-0000-0000-0000000000b1');      -- b1 is still waiting, not rejected
 select tt.mk('bad_key', tt.u('TN'), 'charge', 'weird:key');
 select tt.mk('unknown_id', tt.u('OP'), 'charge', 'charge:ffffffff-ffff-ffff-ffff-ffffffffffff');
 select tt.mk('bad_kind', tt.u('TN'), 'zzz', 'charge:' || tt.cid(1));                                        -- a kind of message we do not know
@@ -362,6 +364,7 @@ select is(tt.why('gone_void'), 'source_gone', 'a "payment cancelled" e-mail for 
 select is(tt.why('gone_ann'), 'source_gone', 'an announcement that is not published: cancelled');
 select is(tt.why('gone_hnew'), 'source_gone', 'a "new notice" e-mail for a notice that is no longer waiting: cancelled');
 select is(tt.why('gone_happ'), 'source_gone', 'an "approved" e-mail for a notice that was rejected: cancelled');
+select is(tt.why('gone_hrej'), 'source_gone', 'a "rejected" e-mail for a notice that is still waiting: cancelled');
 select is(tt.why('bad_key'), 'source_gone', 'a key that does not look like one of ours: cancelled');
 select is(tt.why('unknown_id'), 'source_gone', 'a key of something that does not exist: cancelled');
 select is(tt.why('bad_kind'), 'source_gone', 'a kind of message we do not know, even with a real key: cancelled');
@@ -495,15 +498,24 @@ select tt.mk('s5', tt.x(5), 'announcement', 'announcement:a1000000-0000-0000-000
 update private.email_outbox set status = 'sent', sent_at = now() where id in (select id from tt.rows where label in ('s1', 's2'));
 update private.email_outbox set status = 'failed', error_code = 'bad_request' where id = (select id from tt.rows where label = 's3');
 update private.email_outbox set status = 'cancelled', error_code = 'deleted' where id = (select id from tt.rows where label = 's4');
+insert into private.email_outbox (profile_id, company_id, category, kind, event_key, title, send_after, status, error_code, created_at)
+values (tt.x(9), tt.c1(), 'announcement', 'announcement', 'announcement:old-failure', 't', now(), 'failed', 'http_500', now() - interval '1 day');
 insert into private.email_outbox (profile_id, company_id, category, kind, event_key, title, send_after, status, sent_at, created_at)
 values (tt.x(6), tt.c1(), 'finance', 'charge', 'charge:' || tt.cid(1) || ':old', 'eski', now(), 'sent', now() - interval '10 days', now() - interval '10 days');
 select pg_temp.act_as(tt.u('AD'));
 select is((public.get_email_status(tt.c1()) ->> 'waiting')::integer, 1, 'status: one e-mail is waiting');
 select is((public.get_email_status(tt.c1()) ->> 'sent_7d')::integer, 2, '...two were sent in the last 7 days (the one 10 days ago does not count)');
-select is((public.get_email_status(tt.c1()) ->> 'failed_7d')::integer, 1, '...one failed');
+select is((public.get_email_status(tt.c1()) ->> 'failed_7d')::integer, 2, '...two failed');
 select is((public.get_email_status(tt.c1()) ->> 'cancelled_7d')::integer, 1, '...one was cancelled');
-select is(public.get_email_status(tt.c1()) -> 'failures' -> 0 ->> 'error', 'bad_request', '...the last failures are listed with their code');
+select is(public.get_email_status(tt.c1()) -> 'failures' -> 0 ->> 'error', 'bad_request', '...the last failures are listed with their code, the newest first');
+select is(public.get_email_status(tt.c1()) -> 'failures' -> 1 ->> 'error', 'http_500', '...then the older one');
 select ok(not exists (select 1 from jsonb_array_elements(public.get_email_status(tt.c1()) -> 'failures') f where f ? 'email' or f ? 'to_email' or f ? 'profile_id'), '...without any address');
+reset role;
+insert into private.email_outbox (profile_id, company_id, category, kind, event_key, title, send_after, status, error_code, created_at)
+select tt.x(1), tt.c1(), 'finance', 'charge', 'charge:more-' || n, 't', now(), 'failed', 'http_50' || n, now() - make_interval(hours => 1 + n) from generate_series(1, 4) n;
+select pg_temp.act_as(tt.u('AD'));
+select is(jsonb_array_length(public.get_email_status(tt.c1()) -> 'failures'), 5, 'six failures exist: the list shows the NEWEST five');
+select ok((select bool_or(f ->> 'error' = 'bad_request') and not bool_or(f ->> 'error' = 'http_500') from jsonb_array_elements(public.get_email_status(tt.c1()) -> 'failures') f), '...the oldest one is the one left out');
 select is((public.get_email_status(tt.c1()) ->> 'enabled')::boolean, true, '...and shows the saved settings');
 select is(public.get_email_status(tt.c1()) ->> 'from_address', 'bildirim@ornek.com', '...the sender address');
 select is((public.get_email_status(tt.c1()) ->> 'cron_ready')::boolean, false, 'the timer is "not ready" while the function address is not set');
