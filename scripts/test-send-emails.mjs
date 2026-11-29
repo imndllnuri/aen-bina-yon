@@ -88,7 +88,10 @@ const wipe = () => sql(`delete from private.email_outbox;
      delete from public.site_members where site_id = '20000000-0000-0000-0000-0000000000f9';
      delete from public.sites where id = '20000000-0000-0000-0000-0000000000f9';
      delete from public.charge_types where company_id = '10000000-0000-0000-0000-0000000000f9';
-     delete from public.companies where id = '10000000-0000-0000-0000-0000000000f9';`)
+     delete from public.companies where id = '10000000-0000-0000-0000-0000000000f9';
+     delete from public.unit_residents where profile_id in (select id from public.profiles where email like '%@s15.local');
+     delete from public.site_members where profile_id in (select id from public.profiles where email like '%@s15.local');
+     delete from auth.users where email like '%@s15.local';`)   // test people of earlier (crashed) runs: a user cannot be deleted while linked to a unit
 wipe()
 console.log('SETUP')
 const adm = await newUser('adm', 'Yönetici Test')
@@ -322,7 +325,9 @@ sql(`delete from public.charges where batch_id = 'd1500000-0000-0000-0000-000000
      delete from public.announcements where id = 'a1500000-0000-0000-0000-000000000001';
      update public.companies set settings = settings - 'email' where id = '${COMPANY}';
      delete from vault.secrets where name = 'email_function_url';`)
-for (const u of [adm, r1, r2, rbad, roff, other]) await fetch(`${API}/auth/v1/admin/users/${u.id}`, { method: 'DELETE', headers: { apikey: SERVICE, authorization: `Bearer ${SERVICE}` } })
+sql(`delete from public.unit_residents where profile_id in (select id from public.profiles where email like '%@s15.local');
+     delete from public.site_members where profile_id in (select id from public.profiles where email like '%@s15.local');
+     delete from auth.users where email like '%@s15.local';`)
 sql(`delete from public.site_members where site_id = '20000000-0000-0000-0000-0000000000f9'; delete from public.sites where id = '20000000-0000-0000-0000-0000000000f9';
      delete from public.charge_types where company_id = '10000000-0000-0000-0000-0000000000f9'; delete from public.companies where id = '10000000-0000-0000-0000-0000000000f9';`)
 server.close()

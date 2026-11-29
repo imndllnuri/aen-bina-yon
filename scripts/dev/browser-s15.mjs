@@ -216,7 +216,9 @@ sql(`delete from private.email_outbox;
      delete from public.charge_batches where id = 'd1550000-0000-0000-0000-000000000001';
      update public.companies set settings = settings - 'email' where id = '${COMPANY}';
      delete from vault.secrets where name = 'email_function_url';`)
-for (const u of [adm, res]) await fetch(`${API}/auth/v1/admin/users/${u.id}`, { method: 'DELETE', headers: { apikey: SECRET, authorization: `Bearer ${SECRET}` } })
+sql(`delete from public.unit_residents where profile_id in (select id from public.profiles where email like '%@s15b.local');
+     delete from public.site_members where profile_id in (select id from public.profiles where email like '%@s15b.local');
+     delete from auth.users where email like '%@s15b.local';`)
 server.close()
 console.log(`\n${ok} passed, ${fail} failed`)
 if (fail) console.log('FAILED:\n - ' + failed.join('\n - '))

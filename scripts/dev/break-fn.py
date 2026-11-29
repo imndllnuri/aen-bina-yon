@@ -16,6 +16,15 @@ ONLY = [x for x in os.environ.get('ONLY', '').split(',') if x]
 sh = lambda cmd, t=900: subprocess.run(cmd, shell=True, cwd=ROOT, capture_output=True, text=True, timeout=t)
 orig = open(TARGET, encoding='utf-8').read()
 results = []
+# The clean code must pass first. If it does not, every break would look "caught" and the whole run would prove nothing.
+sh('docker restart supabase_edge_runtime_aen-bina-yon'); time.sleep(12)
+base = sh(TEST_COMMAND)
+if base.returncode != 0 or any(l.strip().startswith('FAIL') for l in base.stdout.splitlines()):
+    print('BASELINE FAILED: the clean code does not pass its own test. Nothing was broken.', flush=True)
+    print('\n'.join(l for l in base.stdout.splitlines() if l.strip().startswith('FAIL'))[:3000], flush=True)
+    print('SUMMARY: aborted', flush=True)
+    sys.exit(1)
+print('BASELINE OK', flush=True)
 try:
     for mid, desc, find, repl in lst.BREAKS:
         if ONLY and mid not in ONLY: continue
