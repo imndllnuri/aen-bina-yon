@@ -11,6 +11,9 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(154);
 
+-- NOTE: the API connections of Supabase refuse an UPDATE or DELETE without WHERE (the safeupdate extension). That cannot be switched on inside a
+-- test, so scripts/test-send-emails.mjs (which calls the functions through the real API) is what proves this. Every UPDATE/DELETE has a WHERE.
+
 create function pg_temp.act_as(p_uid uuid) returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated')::text, true);

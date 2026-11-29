@@ -321,7 +321,7 @@ begin
     update private.email_outbox o
        set status = 'sent', sent_at = now(), provider_ref = left(p_provider_ref, 200), error_code = null, lease_until = null
      where o.send_id = p_send_id and o.status = 'sending';
-    update private.email_state set last_ok_at = now();
+    update private.email_state set last_ok_at = now() where id;   -- (the API refuses an UPDATE without WHERE)
   elsif p_result = 'retry' then
     update private.email_outbox o
        set status = case when o.attempts >= 5 then 'failed' else 'pending' end,
@@ -336,7 +336,7 @@ begin
     update private.email_outbox o
        set status = 'pending', attempts = greatest(o.attempts - 1, 0), send_after = now() + make_interval(secs => v_delay), lease_until = null
      where o.send_id = p_send_id and o.status = 'sending';
-    update private.email_state set last_error_code = coalesce(v_error, 'provider'), last_error_at = now();
+    update private.email_state set last_error_code = coalesce(v_error, 'provider'), last_error_at = now() where id;
   end if;
 end;
 $$;
