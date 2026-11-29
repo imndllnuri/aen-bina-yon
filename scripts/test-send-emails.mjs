@@ -77,6 +77,19 @@ const TODAY = `(now() at time zone 'Europe/Istanbul')::date`
 const unitId = (door) => `(select u.id from public.units u join public.blocks b on b.id = u.block_id where b.site_id = '${SITE}' and b.name = 'A Blok' and u.door_no = '${door}')`
 const typeId = `(select id from public.charge_types where company_id = '${COMPANY}' and code = 'aidat')`
 
+// Whatever an earlier run left behind (a crashed run does not clean up) is removed first, so every run starts the same way.
+const wipe = () => sql(`delete from private.email_outbox;
+     delete from public.charges where batch_id = 'd1500000-0000-0000-0000-000000000001';
+     delete from public.charge_batches where id = 'd1500000-0000-0000-0000-000000000001';
+     delete from public.payments where id = '91500000-0000-0000-0000-000000000001';
+     delete from public.announcements where id = 'a1500000-0000-0000-0000-000000000001';
+     update public.companies set settings = settings - 'email' where id = '${COMPANY}';
+     delete from vault.secrets where name = 'email_function_url';
+     delete from public.site_members where site_id = '20000000-0000-0000-0000-0000000000f9';
+     delete from public.sites where id = '20000000-0000-0000-0000-0000000000f9';
+     delete from public.charge_types where company_id = '10000000-0000-0000-0000-0000000000f9';
+     delete from public.companies where id = '10000000-0000-0000-0000-0000000000f9';`)
+wipe()
 console.log('SETUP')
 const adm = await newUser('adm', 'Yönetici Test')
 const r1 = await newUser('r1', 'Zeynep Sakin')

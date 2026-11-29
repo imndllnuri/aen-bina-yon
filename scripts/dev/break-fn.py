@@ -26,7 +26,8 @@ try:
         sh('docker restart supabase_edge_runtime_aen-bina-yon'); time.sleep(12)
         r = sh(TEST_COMMAND)
         failed = [l for l in r.stdout.splitlines() if l.strip().startswith('FAIL')]
-        status = 'CAUGHT' if (r.returncode != 0 or failed) else 'MISSED'
+        # a test that crashed (non-zero exit but not one FAIL line) proves nothing: it is reported as CRASHED and must be run again
+        status = 'CAUGHT' if failed else ('CRASHED' if r.returncode != 0 else 'MISSED')
         results.append((mid, status)); print(mid, status, desc, '|', len(failed), 'failed', f'{time.time() - t0:.0f}s', flush=True)
 finally:
     open(TARGET, 'w', encoding='utf-8').write(orig)
