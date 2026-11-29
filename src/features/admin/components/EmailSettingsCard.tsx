@@ -151,18 +151,19 @@ export function EmailSettingsCard({ companyId }: { companyId: string }) {
   const query = useEmailStatus(companyId)
   return (
     <Card size="sm">
-      <CardHeader className="flex-row items-start justify-between gap-3">
-        <div className="space-y-1">
-          <CardTitle>E-posta bildirimleri</CardTitle>
-          <CardDescription>
-            Sakinlere yeni borç, ödeme makbuzu, havale sonucu ve duyuru e-postası gönderir (Brevo ile). Talepler için e-posta yoktur: yalnızca zil bildirimi gelir.
-          </CardDescription>
-        </div>
-        <Button variant="ghost" size="sm" onClick={() => void query.refetch()} disabled={query.isFetching} aria-label="E-posta durumunu yenile">
-          {query.isFetching ? <Loader2 className="animate-spin" aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}
-        </Button>
+      <CardHeader>
+        <CardTitle>E-posta bildirimleri</CardTitle>
+        <CardDescription>
+          Sakinlere yeni borç, ödeme makbuzu, havale sonucu ve duyuru e-postası gönderir (Brevo ile). Talepler için e-posta yoktur: yalnızca zil bildirimi gelir.
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        <div className="flex justify-end">
+          <Button variant="outline" size="sm" onClick={() => void query.refetch()} disabled={query.isFetching} aria-label="E-posta durumunu yenile">
+            {query.isFetching ? <Loader2 className="animate-spin" aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}
+            Yenile
+          </Button>
+        </div>
         {query.isPending && <LoadingBlock />}
         {query.isError && <ErrorBlock text="E-posta durumu şu anda yüklenemedi. Lütfen tekrar deneyin." onRetry={() => void query.refetch()} />}
         {query.data && (

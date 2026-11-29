@@ -9,7 +9,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(154);
+select plan(157);
 
 -- NOTE: the API connections of Supabase refuse an UPDATE or DELETE without WHERE (the safeupdate extension). That cannot be switched on inside a
 -- test, so scripts/test-send-emails.mjs (which calls the functions through the real API) is what proves this. Every UPDATE/DELETE has a WHERE.
@@ -309,6 +309,14 @@ delete from private.email_outbox where status = 'sending';
 select tt.mk('l4', tt.u('OW'), 'charge', 'charge:' || tt.cid(4));
 select pg_temp.act_as_service();
 select is((select count(*)::integer from public.email_claim_batch(10, 2)), 1, 'e-mails sent more than 24 hours ago do not count against the cap');
+reset role;
+delete from private.email_outbox;
+select tt.mk('k1', tt.u('OW'), 'charge', 'charge:' || tt.cid(1));
+select tt.mk('k2', tt.u('OW'), 'charge', 'charge:' || tt.cid(2));
+select tt.mk('k3', tt.x(1), 'charge', 'charge:' || tt.cid(3));
+update private.email_outbox set status = 'sent', sent_at = now(), send_id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' where id in (select id from tt.rows where label in ('k1', 'k2'));
+select pg_temp.act_as_service();
+select is((select count(distinct send_id)::integer from public.email_claim_batch(10, 2)), 1, 'the cap counts E-MAILS, not rows: one e-mail of two rows is 1 against a cap of 2, so one more e-mail may go');
 select throws_ok($$select public.email_claim_batch(0, 250)$$, 'P0001', 'invalid_request', 'a limit of 0 is refused');
 select throws_ok($$select public.email_claim_batch(201, 250)$$, 'P0001', 'invalid_request', 'a limit above 200 is refused');
 select throws_ok($$select public.email_claim_batch(10, -1)$$, 'P0001', 'invalid_request', 'a negative cap is refused');
@@ -334,6 +342,7 @@ select tt.mk('ok_hrej', tt.x(12), 'havale_rejected', 'notice-result:a2000000-000
 select tt.mk('gone_happ', tt.u('OW'), 'havale_approved', 'notice-result:a2000000-0000-0000-0000-0000000000b2');   -- b2 was rejected, not approved
 select tt.mk('bad_key', tt.u('TN'), 'charge', 'weird:key');
 select tt.mk('unknown_id', tt.u('OP'), 'charge', 'charge:ffffffff-ffff-ffff-ffff-ffffffffffff');
+select tt.mk('bad_kind', tt.u('TN'), 'zzz', 'charge:' || tt.cid(1));                                        -- a kind of message we do not know
 -- the person side
 select tt.mk('optout', tt.u('OA'), 'charge', 'charge:' || tt.cid(1));
 select tt.mk('optout_ann', tt.u('OP'), 'announcement', 'announcement:a1000000-0000-0000-0000-0000000000a1', 'announcement');
@@ -355,6 +364,7 @@ select is(tt.why('gone_hnew'), 'source_gone', 'a "new notice" e-mail for a notic
 select is(tt.why('gone_happ'), 'source_gone', 'an "approved" e-mail for a notice that was rejected: cancelled');
 select is(tt.why('bad_key'), 'source_gone', 'a key that does not look like one of ours: cancelled');
 select is(tt.why('unknown_id'), 'source_gone', 'a key of something that does not exist: cancelled');
+select is(tt.why('bad_kind'), 'source_gone', 'a kind of message we do not know, even with a real key: cancelled');
 select is(tt.why('optout'), 'opted_out', 'a person who switched the finance group off during the delay: cancelled (opted_out)');
 select is(tt.why('optout_ann'), 'opted_out', '...the same for announcements');
 select is(tt.why('nocons'), 'no_consent', 'a person who has not finished the invite page: cancelled (no_consent)');
@@ -449,6 +459,10 @@ reset role;
 select is((select settings -> 'email' from public.companies where id = tt.c1()), '{"enabled": true, "from_name": "Site X Yönetimi", "from_address": "bildirim@ornek.com", "reply_to": "yanit@ornek.com"}'::jsonb,
   'the texts are trimmed and the addresses are made lower case');
 select is((select settings ->> 'payment_mode' from public.companies where id = tt.c1()), 'mock', 'the other settings (the payment safety switch) are untouched');
+select tt.mk('rp', tt.x(8), 'charge', 'charge:' || tt.cid(1));
+select pg_temp.act_as_service();
+select is((select c.reply_to from public.email_claim_batch(10, 250) c where c.row_id = (select id from tt.rows where label = 'rp')), 'yanit@ornek.com', 'the saved reply address is handed to the sender with the e-mail');
+reset role;
 select pg_temp.act_as(tt.u('AD'));
 select lives_ok($$select public.save_email_settings(tt.c1(), false, null, null, null)$$, 'switching off needs no sender');
 select throws_ok($$select public.save_email_settings(tt.c1(), true, 'Site', null, null)$$, 'P0001', 'email_incomplete', 'switching ON needs a sender address');
