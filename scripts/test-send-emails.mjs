@@ -50,6 +50,7 @@ const server = http.createServer((req, res) => {
     calls.push({ url: req.url, method: req.method, headers: req.headers, body })
     const send = (code, json, extra = {}) => { res.writeHead(code, { 'content-type': 'application/json', ...extra }); res.end(JSON.stringify(json)) }
     const to = body?.to?.[0]?.email ?? ''
+    if (mode === 'drop') return req.socket.destroy()   // the provider cannot be reached: the connection just dies
     if (mode === 'unauthorized') return send(401, { code: 'unauthorized', message: 'Key not found' })
     if (mode === 'payment') return send(402, { code: 'account_under_validation', message: 'Account needs activation' })
     if (mode === 'rate') return send(429, { code: 'too_many_requests', message: 'slow down' }, { 'retry-after': '120' })
@@ -276,6 +277,12 @@ r = await run()
 row = rowsJson('true')[0]
 check('the next run sends it: sent on the second try, under the same send id', r.json?.sent === 1 && row?.status === 'sent' && row?.attempts === 2 && row?.send_id === sendId, JSON.stringify(row))
 check('the two requests carried DIFFERENT idempotency keys (a retry is never answered "duplicate" because of an earlier try)', calls.length === 2 && calls[0].body.headers.idempotencyKey !== calls[1].body.headers.idempotencyKey)
+clear(); resetCalls(); mode = 'drop'
+addCharge('1', 155)
+makeDue()
+r = await run()
+row = rowsJson('true')[0]
+check('NO answer at all (the provider cannot be reached) is a retry with the code "network", not "sent"', r.json?.retried === 1 && r.json?.sent === 0 && row?.status === 'pending' && row?.error_code === 'network' && row?.attempts === 1 && Math.abs(row.in_seconds - 60) <= 15, `${JSON.stringify(r.json)} ${JSON.stringify(row)}`)
 clear(); resetCalls(); mode = 'dup'
 addCharge('1', 160)
 makeDue()

@@ -502,8 +502,8 @@ rate-limited and only for team members. Before real residents use "forgot passwo
 Emails > SMTP) with the SMTP login and an **SMTP key** from Brevo (not the API key); the Brevo free daily limit (300) is **shared** with the
 notifications. Not part of this slice's code.
 
-**Testing:** `npm test` (107 logic tests of the function); `npx supabase test db` (154+ checks of the queue, the claim and the settings, on a fresh
-`db reset`); `npm run test:emails` calls the real function through the real API against a **fake Brevo** on this computer (71 checks, including the whole
+**Testing:** `npm test` (107 logic tests of the function); `npx supabase test db` (162 checks of the queue, the claim and the settings, on a fresh
+`db reset`); `npm run test:emails` calls the real function through the real API against a **fake Brevo** on this computer (72 checks, including the whole
 cron > pg_net > gateway > function chain). Start the local stack for it with
 `BREVO_API_KEY=local-test-key-not-real BREVO_API_URL=http://<docker gateway>:18099/v3 SITE_URL=http://localhost:5173/aen-bina-yon/ npx supabase start ...`
 (the gateway is `docker network inspect supabase_network_aen-bina-yon --format '{{(index .IPAM.Config 0).Gateway}}'`). After changing function code run
