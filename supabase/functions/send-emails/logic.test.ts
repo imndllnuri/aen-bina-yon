@@ -67,6 +67,17 @@ describe('status codes and CORS', () => {
     expect(corsHeadersFor(null)['Access-Control-Allow-Origin']).toBeUndefined()
   })
   it('says that the answer depends on the origin', () => expect(corsHeadersFor(null).Vary).toBe('Origin'))
+  it('allows the project’s own address (SITE_URL) instead of the demo', () => {
+    const own = 'https://Portal.Ornek.com.tr/'
+    expect(corsHeadersFor('https://portal.ornek.com.tr', own)['Access-Control-Allow-Origin']).toBe('https://portal.ornek.com.tr')
+    expect(corsHeadersFor('http://localhost:5173', own)['Access-Control-Allow-Origin']).toBe('http://localhost:5173')
+    expect(corsHeadersFor('https://imndllnuri.github.io', own)['Access-Control-Allow-Origin']).toBeUndefined()
+    expect(corsHeadersFor('https://portal.ornek.com.tr.evil.example', own)['Access-Control-Allow-Origin']).toBeUndefined()
+  })
+  it.each(['', undefined, null, 'portal.ornek.com.tr', 'http://portal.ornek.com.tr'])('treats a SITE_URL of %j as not set', (value) => {
+    expect(corsHeadersFor('https://portal.ornek.com.tr', value)['Access-Control-Allow-Origin']).toBeUndefined()
+    expect(corsHeadersFor('https://imndllnuri.github.io', value)['Access-Control-Allow-Origin']).toBe('https://imndllnuri.github.io')
+  })
 })
 
 describe('settings from the environment', () => {

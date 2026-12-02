@@ -1,3 +1,5 @@
+import { site } from '@/config/site'
+
 // Questions and answers of the SSS page. They describe what the portal does today (placeholder wording: adapt it to the company).
 export interface FaqItem {
   question: string
@@ -19,12 +21,18 @@ export const faq: FaqItem[] = [
   },
   {
     question: 'Aidatımı nasıl öderim?',
-    answer: 'Borçlarım sayfasından ödemek istediğiniz borçları seçip kartla ödeyebilirsiniz. Havale ya da EFT yaptıysanız “Havale Bildir” sayfasından dekontu yükleyin; yönetim onayladığında ödemeniz işlenir ve makbuzunuz oluşur.',
+    answer: site.onlinePayment
+      ? 'Borçlarım sayfasından ödemek istediğiniz borçları seçip kartla ödeyebilirsiniz. Havale ya da EFT yaptıysanız “Havale Bildir” sayfasından dekontu yükleyin; yönetim onayladığında ödemeniz işlenir ve makbuzunuz oluşur.'
+      : 'Borçlarım sayfasından borcunuzu görün, havale ya da EFT ile ödeyin ve “Havale Bildir” sayfasından dekontu yükleyin; yönetim onayladığında ödemeniz işlenir ve makbuzunuz oluşur.',
   },
-  {
-    question: 'Kartla ödeme gerçek mi?',
-    answer: 'Bu deneme (demo) sürümünde kartla ödeme gerçek para çekmez, yalnızca test amaçlıdır. Gerçek ödeme açıldığında bu cevap güncellenecektir.',
-  },
+  ...(site.onlinePayment && site.demo
+    ? [
+        {
+          question: 'Kartla ödeme gerçek mi?',
+          answer: 'Bu deneme (demo) sürümünde kartla ödeme gerçek para çekmez, yalnızca test amaçlıdır. Gerçek ödeme açıldığında bu cevap güncellenecektir.',
+        },
+      ]
+    : []),
   {
     question: 'Makbuzumu nereden alırım?',
     answer: 'Ödemelerim sayfasında her ödemenin yanında PDF makbuz bağlantısı vardır. Makbuzda ödeme tarihi, tutar, yöntem ve kapanan borçlar yazar.',

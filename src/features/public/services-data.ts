@@ -1,4 +1,5 @@
 import { ChartColumn, CreditCard, FileText, Megaphone, ShieldCheck, Wrench, type LucideIcon } from 'lucide-react'
+import { site } from '@/config/site'
 
 export interface Service {
   /** The address of the detail page: /hizmetler/<slug>. */
@@ -18,19 +19,20 @@ export const services: Service[] = [
   {
     slug: 'aidat-ve-tahsilat',
     title: 'Aidat ve Tahsilat',
-    text: 'Aidat takibi, çevrimiçi ödeme ve otomatik makbuz.',
-    points: ['Daire bazlı aidat ve borç takibi', 'Kartla ya da havale bildirimiyle ödeme', 'Her ödeme için otomatik makbuz'],
+    text: site.onlinePayment ? 'Aidat takibi, çevrimiçi ödeme ve otomatik makbuz.' : 'Aidat takibi, havale onayı ve otomatik makbuz.',
+    points: ['Daire bazlı aidat ve borç takibi', site.onlinePayment ? 'Kartla ya da havale bildirimiyle ödeme' : 'Havale bildirimi ve dekontla onay', 'Her ödeme için otomatik makbuz'],
     details: [
       'Her daire için aylık aidat ve diğer borçlar tek yerde tutulur. Sakin, ne kadar borcu olduğunu ve neyin ne zaman vadesi geldiğini her an görür.',
-      'Ödeme kartla ya da havale bildirimiyle yapılır. Yönetim, havale bildirimlerini dekontla birlikte inceleyip onaylar; her ödeme için makbuz otomatik oluşur ve borç kapanır.',
+      `${site.onlinePayment ? 'Ödeme kartla ya da havale bildirimiyle yapılır.' : 'Ödeme havale ya da EFT ile yapılır ve portaldan bildirilir.'} Yönetim, havale bildirimlerini dekontla birlikte inceleyip onaylar; her ödeme için makbuz otomatik oluşur ve borç kapanır.`,
     ],
     icon: CreditCard,
   },
   {
     slug: 'muhasebe-ve-raporlama',
-    title: 'Muhasebe ve Raporlama',
-    text: 'Gelir, gider ve kasa raporları her an elinizin altında.',
-    points: ['Gelir, gider ve kasa raporları', 'Excel ve PDF çıktıları', 'Kat malikleri için şeffaf özet'],
+    title: 'Tahsilat Raporları',
+    // Only what the portal really has. Expense and cash-box reports are not built yet: do not promise them here.
+    text: 'Borç ve tahsilat raporları her an elinizin altında.',
+    points: ['Borç listesi ve tahsilat raporları', 'Excel çıktısı ve yazdırma', 'Kat malikleri kurulu için hazirun cetveli'],
     details: [
       'Borç listesi, tahsilat, aylık tahakkuk–tahsilat ve sakin listesi raporları her an hazırdır. Rakamlar veritabanında hesaplanır; yaşlandırma (kaç gündür gecikmiş) bir bakışta görülür.',
       'Raporlar Excel dosyası olarak indirilir ya da yazdırılır. Kat malikleri kurulu için imzalanabilir hazirun cetveli de oluşturulur.',

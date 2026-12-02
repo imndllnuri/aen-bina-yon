@@ -13,7 +13,7 @@ export function DistanceSales() {
       <LegalSection title="1. Taraflar">
         <LegalList
           items={[
-            <><strong className="text-foreground">Satıcı:</strong> {site.name}. Adres: {site.address}. Telefon: {site.phone}. E-posta: {site.email}. Vergi no: [VERGİ NO]</>,
+            <><strong className="text-foreground">Satıcı:</strong> {site.name}. Adres: {site.address}. Telefon: {site.phone}. E-posta: {site.email}. Vergi no: {site.taxNo}</>,
             <><strong className="text-foreground">Alıcı:</strong> ödeme sırasında bildirdiği ad soyad, e-posta ve telefon bilgileriyle kayıtlı kişi.</>,
           ]}
         />
@@ -25,7 +25,7 @@ export function DistanceSales() {
       </LegalSection>
 
       <LegalSection title="3. Bedel ve ödeme">
-        <p>Bedel, ödeme ekranında KDV dahil Türk lirası olarak gösterilir. Ödeme, kredi veya banka kartı ile ya da havale / EFT ile yapılır. Taksit ve varsa kart komisyonu, ödeme ekranında ayrıca gösterilir. Ödeme tamamlanınca alıcıya makbuz verilir.</p>
+        <p>Bedel, ödeme ekranında KDV dahil Türk lirası olarak gösterilir. {site.onlinePayment ? 'Ödeme, kredi veya banka kartı ile ya da havale / EFT ile yapılır. Taksit ve varsa kart komisyonu, ödeme ekranında ayrıca gösterilir.' : 'Ödeme havale / EFT ile yapılır.'} Ödeme tamamlanınca alıcıya makbuz verilir.</p>
       </LegalSection>
 
       <LegalSection title="4. İfa">

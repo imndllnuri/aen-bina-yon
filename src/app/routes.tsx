@@ -25,6 +25,7 @@ import { NotFound } from '@/features/NotFound'
 import { NotificationsPage } from '@/features/notifications/NotificationsPage'
 import { AnnouncementsPage } from '@/features/resident/AnnouncementsPage'
 import { CheckoutPage } from '@/features/resident/CheckoutPage'
+import { CardPaymentOnly } from '@/features/resident/components/CardPaymentOnly'
 import { DebtsPage } from '@/features/resident/DebtsPage'
 import { PanelPage } from '@/features/resident/PanelPage'
 import { PaymentResultPage } from '@/features/resident/PaymentResultPage'
@@ -81,9 +82,9 @@ export const routes: RouteObject[] = [
     children: [
       { path: '/panel', element: <PanelPage /> },
       { path: '/borclarim', element: <DebtsPage /> },
-      { path: '/odeme', element: <CheckoutPage /> },
-      { path: '/odeme/3d', element: <ThreeDSecurePage /> },
-      { path: '/odeme/sonuc', element: <PaymentResultPage /> },
+      { path: '/odeme', element: <CardPaymentOnly><CheckoutPage /></CardPaymentOnly> },
+      { path: '/odeme/3d', element: <CardPaymentOnly><ThreeDSecurePage /></CardPaymentOnly> },
+      { path: '/odeme/sonuc', element: <CardPaymentOnly><PaymentResultPage /></CardPaymentOnly> },
       { path: '/odemelerim', element: <PaymentsPage /> },
       { path: '/havale-bildirimi', element: <TransferNoticePage /> },
       { path: '/duyurular', element: <AnnouncementsPage /> },

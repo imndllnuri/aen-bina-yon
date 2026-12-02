@@ -21,32 +21,38 @@ import { site } from '@/config/site'
 import { useSignOut } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 
-const sidebarGroups: NavGroup[] = [
-  {
-    items: [
-      { to: '/panel', label: 'Ana Sayfa', icon: House, end: true },
-      { to: '/borclarim', label: 'Borçlarım', icon: Wallet },
-      { to: '/odeme', label: 'Ödeme Yap', icon: CreditCard },
-      { to: '/odemelerim', label: 'Ödemelerim', icon: Receipt },
-      { to: '/havale-bildirimi', label: 'Havale Bildir', icon: Landmark },
-      { to: '/duyurular', label: 'Duyurular', icon: Megaphone },
-      { to: '/taleplerim', label: 'Taleplerim', icon: Wrench },
-      { to: '/profil', label: 'Profil', icon: User },
-    ],
-  },
-]
+function sidebarGroupsFor(onlinePayment: boolean): NavGroup[] {
+  return [
+    {
+      items: [
+        { to: '/panel', label: 'Ana Sayfa', icon: House, end: true },
+        { to: '/borclarim', label: 'Borçlarım', icon: Wallet },
+        ...(onlinePayment ? [{ to: '/odeme', label: 'Ödeme Yap', icon: CreditCard }] : []),
+        { to: '/odemelerim', label: 'Ödemelerim', icon: Receipt },
+        { to: '/havale-bildirimi', label: 'Havale Bildir', icon: Landmark },
+        { to: '/duyurular', label: 'Duyurular', icon: Megaphone },
+        { to: '/taleplerim', label: 'Taleplerim', icon: Wrench },
+        { to: '/profil', label: 'Profil', icon: User },
+      ],
+    },
+  ]
+}
 
 // Phones get a bottom tab bar with the five most used pages (plan, section 7).
-const tabs: NavItem[] = [
-  { to: '/panel', label: 'Ana Sayfa', icon: House, end: true },
-  { to: '/borclarim', label: 'Borçlarım', icon: Wallet },
-  { to: '/odeme', label: 'Öde', icon: CreditCard },
-  { to: '/duyurular', label: 'Duyurular', icon: Megaphone },
-  { to: '/taleplerim', label: 'Talepler', icon: Wrench },
-]
+function tabsFor(onlinePayment: boolean): NavItem[] {
+  return [
+    { to: '/panel', label: 'Ana Sayfa', icon: House, end: true },
+    { to: '/borclarim', label: 'Borçlarım', icon: Wallet },
+    onlinePayment ? { to: '/odeme', label: 'Öde', icon: CreditCard } : { to: '/havale-bildirimi', label: 'Havale', icon: Landmark },
+    { to: '/duyurular', label: 'Duyurular', icon: Megaphone },
+    { to: '/taleplerim', label: 'Talepler', icon: Wrench },
+  ]
+}
 
 export function ResidentLayout() {
   const signOut = useSignOut()
+  const sidebarGroups = sidebarGroupsFor(site.onlinePayment)
+  const tabs = tabsFor(site.onlinePayment)
 
   return (
     <div className="flex min-h-svh flex-col md:flex-row">

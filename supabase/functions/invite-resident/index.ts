@@ -260,7 +260,7 @@ const handler = withSupabase({ auth: 'user', cors: 'disabled' }, async (req, ctx
   const callerId = ctx.userClaims?.id
   if (!callerId) return fail('forbidden')
 
-  const redirectTo = inviteRedirectFor(req.headers.get('Origin'))
+  const redirectTo = inviteRedirectFor(req.headers.get('Origin'), Deno.env.get('SITE_URL'))
   if (!redirectTo) return fail('origin_not_allowed')
 
   let raw: unknown
@@ -293,7 +293,7 @@ const handler = withSupabase({ auth: 'user', cors: 'disabled' }, async (req, ctx
 
 export default {
   fetch: async (req: Request): Promise<Response> => {
-    const cors = corsHeadersFor(req.headers.get('Origin'))
+    const cors = corsHeadersFor(req.headers.get('Origin'), Deno.env.get('SITE_URL'))
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
     if (req.method !== 'POST') return new Response(JSON.stringify({ ok: false, error: 'invalid_request' }), { status: 405, headers: { ...cors, 'Content-Type': 'application/json' } })
 

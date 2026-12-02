@@ -7,33 +7,53 @@
 // ---------------------------------------------------------------------------
 // Where the browser may call from, and where invite links lead
 // ---------------------------------------------------------------------------
-// These must also be on Supabase's "Redirect URLs" list (supabase/config.toml).
-export const ALLOWED_ORIGINS: readonly string[] = ['https://imndllnuri.github.io', 'http://localhost:5173']
-const SITE_PATH = '/aen-bina-yon/'
+// The portal's address comes from the SITE_URL secret of the project. Without it (the demo) the
+// GitHub Pages address below is used. It must also be on Supabase's "Redirect URLs" list
+// (supabase/config.toml).
+export const DEFAULT_SITE_URL = 'https://imndllnuri.github.io/aen-bina-yon/'
+const DEV_ORIGIN = 'http://localhost:5173'
+const SITE_URL_SHAPE = /^(https:\/\/[A-Za-z0-9.-]+(:\d+)?(\/[A-Za-z0-9._~/-]*)?|http:\/\/localhost(:\d+)?(\/[A-Za-z0-9._~/-]*)?)$/
 
-export function isAllowedOrigin(origin: string | null): origin is string {
-  return origin !== null && ALLOWED_ORIGINS.includes(origin)
+export interface SiteTarget {
+  origin: string
+  /** Always starts and ends with "/". */
+  path: string
 }
 
-/** CORS headers. Only the two known sites get "Access-Control-Allow-Origin". */
-export function corsHeadersFor(origin: string | null): Record<string, string> {
+/**
+ * The portal's origin and path. A value that is not a plain https address counts as "not set": the
+ * portal's own origin is then refused (nothing works until the secret is right) instead of guessed.
+ */
+export function siteTarget(siteUrl: string | null | undefined): SiteTarget {
+  const value = (siteUrl ?? '').trim()
+  const url = new URL(SITE_URL_SHAPE.test(value) ? value : DEFAULT_SITE_URL)
+  return { origin: url.origin, path: url.pathname.endsWith('/') ? url.pathname : `${url.pathname}/` }
+}
+
+export function isAllowedOrigin(origin: string | null, siteUrl?: string | null): origin is string {
+  return origin !== null && (origin === siteTarget(siteUrl).origin || origin === DEV_ORIGIN)
+}
+
+/** CORS headers. Only the portal and the local dev site get "Access-Control-Allow-Origin". */
+export function corsHeadersFor(origin: string | null, siteUrl?: string | null): Record<string, string> {
   const headers: Record<string, string> = {
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
     'Access-Control-Max-Age': '600',
     Vary: 'Origin',
   }
-  if (isAllowedOrigin(origin)) headers['Access-Control-Allow-Origin'] = origin
+  if (isAllowedOrigin(origin, siteUrl)) headers['Access-Control-Allow-Origin'] = origin
   return headers
 }
 
 /**
  * Where the e-mail link must lead after Supabase checks it. Built from the (allow-listed)
- * Origin header, never from anything the caller types. "?flow=invite" tells the site to open the
- * "activate your account" page (with the KVKK tick), even for a recovery-type link.
+ * Origin header and the project's own setting, never from anything the caller types.
+ * "?flow=invite" tells the site to open the "activate your account" page (with the KVKK tick),
+ * even for a recovery-type link.
  */
-export function inviteRedirectFor(origin: string | null): string | null {
-  return isAllowedOrigin(origin) ? `${origin}${SITE_PATH}?flow=invite` : null
+export function inviteRedirectFor(origin: string | null, siteUrl?: string | null): string | null {
+  return isAllowedOrigin(origin, siteUrl) ? `${origin}${siteTarget(siteUrl).path}?flow=invite` : null
 }
 
 // ---------------------------------------------------------------------------

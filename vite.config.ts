@@ -5,9 +5,9 @@ import { defineConfig } from 'vitest/config'
 
 // https://vite.dev/config/
 export default defineConfig({
-  // GitHub Pages serves this repo at https://imndllnuri.github.io/aen-bina-yon/
-  // Use "/" instead when a custom domain is connected.
-  base: '/aen-bina-yon/',
+  // GitHub Pages serves the demo at https://imndllnuri.github.io/aen-bina-yon/ (the default).
+  // A copy on its own domain builds with VITE_BASE_PATH=/ . An empty value means "not set".
+  base: process.env.VITE_BASE_PATH || '/aen-bina-yon/',
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
   test: {

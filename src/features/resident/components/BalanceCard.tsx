@@ -4,6 +4,7 @@ import { ErrorBlock } from '@/components/StateBlocks'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { site } from '@/config/site'
 import { formatDate, todayIstanbul } from '@/lib/format'
 import { formatKurus } from '@/lib/money'
 import { linesForTab } from '../lib/ledger'
@@ -54,26 +55,43 @@ export function BalanceCard({ unitId }: { unitId: string }) {
         )}
 
         <div className="flex flex-wrap items-center gap-3 pt-1">
-          <Button
-            disabled={dueNow.length === 0}
-            aria-describedby="pay-hint"
-            onClick={() => navigate('/odeme', { state: { chargeIds: dueNow.map((l) => l.id) } })}
-          >
-            Hemen Öde
-          </Button>
-          <Button asChild variant="outline">
-            <Link to="/borclarim">Borçlarım</Link>
-          </Button>
-          <Button asChild variant="ghost">
-            <Link to="/havale-bildirimi">Havale Bildir</Link>
-          </Button>
+          {site.onlinePayment ? (
+            <>
+              <Button
+                disabled={dueNow.length === 0}
+                aria-describedby="pay-hint"
+                onClick={() => navigate('/odeme', { state: { chargeIds: dueNow.map((l) => l.id) } })}
+              >
+                Hemen Öde
+              </Button>
+              <Button asChild variant="outline">
+                <Link to="/borclarim">Borçlarım</Link>
+              </Button>
+              <Button asChild variant="ghost">
+                <Link to="/havale-bildirimi">Havale Bildir</Link>
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button asChild>
+                <Link to="/havale-bildirimi">Havale Bildir</Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link to="/borclarim">Borçlarım</Link>
+              </Button>
+            </>
+          )}
         </div>
         <p id="pay-hint" className="text-xs text-muted-foreground">
-          {dueNow.length > 0
-            ? 'Vadesi gelen borçlarınızın hepsi seçilir. Başka borçları Borçlarım sayfasından seçebilirsiniz.'
-            : owes
-              ? 'Vadesi gelmiş borç yok. Yaklaşan borçları Borçlarım sayfasından seçip ödeyebilirsiniz.'
-              : 'Ödenecek borç yok.'}
+          {!site.onlinePayment
+            ? owes
+              ? 'Havale ya da EFT ile ödeyin, sonra “Havale Bildir” sayfasından dekontu yükleyin.'
+              : 'Ödenecek borç yok.'
+            : dueNow.length > 0
+              ? 'Vadesi gelen borçlarınızın hepsi seçilir. Başka borçları Borçlarım sayfasından seçebilirsiniz.'
+              : owes
+                ? 'Vadesi gelmiş borç yok. Yaklaşan borçları Borçlarım sayfasından seçip ödeyebilirsiniz.'
+                : 'Ödenecek borç yok.'}
         </p>
       </CardContent>
     </Card>

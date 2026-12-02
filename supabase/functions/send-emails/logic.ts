@@ -1,8 +1,9 @@
 // send-emails: the pure decisions of the e-mail sender (no network, no database, so everything here has a test).
 // index.ts only wires them to the database and to Brevo. Never log addresses, keys or e-mail texts.
 
+/** The demo address, used when the project has no SITE_URL secret. */
 export const DEFAULT_SITE_URL = 'https://imndllnuri.github.io/aen-bina-yon/'
-const ALLOWED_ORIGINS = ['https://imndllnuri.github.io', 'http://localhost:5173']
+const DEV_ORIGIN = 'http://localhost:5173'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const APP_LINK = /^\/[A-Za-z0-9/_-]{0,80}$/
@@ -49,13 +50,13 @@ export const STATUS_FOR: Record<ErrorCode, number> = {
 }
 
 /** CORS for the browser call (the "test" action). Only our own pages may call it from a browser. */
-export function corsHeadersFor(origin: string | null): Record<string, string> {
+export function corsHeadersFor(origin: string | null, siteUrl?: string | null): Record<string, string> {
   const headers: Record<string, string> = {
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     Vary: 'Origin',
   }
-  if (origin && ALLOWED_ORIGINS.includes(origin)) headers['Access-Control-Allow-Origin'] = origin
+  if (origin && (origin === new URL(normalizeSiteUrl(siteUrl)).origin || origin === DEV_ORIGIN)) headers['Access-Control-Allow-Origin'] = origin
   return headers
 }
 

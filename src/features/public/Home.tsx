@@ -1,4 +1,4 @@
-import { CreditCard, FileText, Landmark, ShieldCheck, Wrench, type LucideIcon } from 'lucide-react'
+import { CreditCard, FileText, Landmark, ShieldCheck, Wallet, Wrench, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router'
 import { IconCircle } from '@/components/IconCircle'
 import { Button } from '@/components/ui/button'
@@ -6,20 +6,23 @@ import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/ca
 import { site } from '@/config/site'
 import { services } from './services-data'
 
-const quickActions: { to: string; label: string; icon: LucideIcon }[] = [
-  { to: '/odeme', label: 'Aidat Öde', icon: CreditCard },
-  { to: '/havale-bildirimi', label: 'Havale Bildir', icon: Landmark },
-  { to: '/taleplerim', label: 'Arıza Bildir', icon: Wrench },
-  { to: '/teklif-al', label: 'Teklif Al', icon: FileText },
-]
-
-const steps = [
-  { title: 'Giriş yap', text: 'Yönetimin gönderdiği davetle şifrenizi belirleyin.' },
-  { title: 'Borcunu gör', text: 'Güncel borç, geçmiş ödemeler ve ekstre tek ekranda.' },
-  { title: 'Güvenle öde', text: 'Kartla ya da havale bildirimiyle ödeyin, makbuzunuzu indirin.' },
-]
-
 export function Home() {
+  // What the page offers follows the card switch: no word about card payment where there is none.
+  const quickActions: { to: string; label: string; icon: LucideIcon }[] = [
+    site.onlinePayment ? { to: '/odeme', label: 'Aidat Öde', icon: CreditCard } : { to: '/borclarim', label: 'Borcunu Gör', icon: Wallet },
+    { to: '/havale-bildirimi', label: 'Havale Bildir', icon: Landmark },
+    { to: '/taleplerim', label: 'Arıza Bildir', icon: Wrench },
+    { to: '/teklif-al', label: 'Teklif Al', icon: FileText },
+  ]
+  const steps = [
+    { title: 'Giriş yap', text: 'Yönetimin gönderdiği davetle şifrenizi belirleyin.' },
+    { title: 'Borcunu gör', text: 'Güncel borç, geçmiş ödemeler ve ekstre tek ekranda.' },
+    site.onlinePayment
+      ? { title: 'Güvenle öde', text: 'Kartla ya da havale bildirimiyle ödeyin, makbuzunuzu indirin.' }
+      : { title: 'Havale ile öde', text: 'Havale ya da EFT yapın, dekontu yükleyin; onaylanınca makbuzunuzu indirin.' },
+  ]
+  const chips = [site.onlinePayment ? 'Online ödeme' : 'Online borç takibi', '7/24 erişim', 'KVKK uyumlu']
+
   return (
     <>
       <section className="bg-gradient-to-br from-brand-deep to-brand text-brand-foreground">
@@ -42,7 +45,7 @@ export function Home() {
             </Button>
           </div>
           <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/90">
-            {['Online ödeme', '7/24 erişim', 'KVKK uyumlu'].map((chip) => (
+            {chips.map((chip) => (
               <li key={chip} className="flex items-center gap-2">
                 <ShieldCheck className="size-4 text-highlight" aria-hidden="true" /> {chip}
               </li>

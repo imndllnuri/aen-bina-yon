@@ -128,16 +128,18 @@ export function PublicLayout() {
             </p>
           </div>
 
-          <div className="space-y-2 text-sm">
-            <h2 className="font-display text-sm font-semibold">Banka Hesapları</h2>
-            {site.bankAccounts.map((account) => (
-              <div key={account.iban} className="text-muted-foreground">
-                <p className="font-medium text-foreground">{account.bank}</p>
-                <p>{account.holder}</p>
-                <p className="tabular-nums">{account.iban}</p>
-              </div>
-            ))}
-          </div>
+          {site.bankAccounts.length > 0 && (
+            <div className="space-y-2 text-sm">
+              <h2 className="font-display text-sm font-semibold">Banka Hesapları</h2>
+              {site.bankAccounts.map((account) => (
+                <div key={account.iban} className="text-muted-foreground">
+                  <p className="font-medium text-foreground">{account.bank}</p>
+                  <p>{account.holder}</p>
+                  <p className="tabular-nums">{account.iban}</p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
         <div className="border-t">
           {/* pb-20: keep the links clear of the round WhatsApp button */}

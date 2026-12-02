@@ -571,6 +571,22 @@ curl -s -X POST http://127.0.0.1:54321/auth/v1/admin/generate_link \
 
 Only `http://localhost:5173/**` and the Pages URL are allowed as redirect addresses.
 
+## A copy for a customer (own domain)
+
+Customer values go into the customer's **private** repository, never into this public one.
+
+| What | Where |
+|---|---|
+| Name, logo, phone, address, tax number, accounts | `src/config/site.ts` (`public/images/logo.svg`, `public/favicon.svg`) |
+| Bank transfer only (no card checkout, no card wording) | `onlinePayment: false` in `site.ts` |
+| Not a demo any more | `demo: false`; `site.test.ts` then refuses leftover example values |
+| Site served from the domain root | repository variable / build variable `VITE_BASE_PATH=/` |
+| Which origin the functions allow, and where invite and e-mail links lead | secret `SITE_URL=https://the-domain/` (without it only the demo address works) |
+| Login and password-reset redirects | `site_url` and `additional_redirect_urls` in `supabase/config.toml` |
+| Visitor checks after a rollout | `LIVE_SITE=… LIVE_API=… LIVE_KEY=<public key> python3 scripts/ops/live-check.py` |
+
+Never run `supabase/seed.sql` on a customer project: it adds demo data and turns the **fake** card payment on.
+
 ## Where things are
 
 | Path | What |

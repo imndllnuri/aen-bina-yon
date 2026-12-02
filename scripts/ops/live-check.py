@@ -1,10 +1,17 @@
 # Safe live checks of the hosted project (and the site) after a rollout. Visitor level only (the public key): nothing is written, no password is used.
-import json, re, sys, urllib.request, urllib.error
-SITE = 'https://imndllnuri.github.io/aen-bina-yon/'
-API = 'https://dogcevoorjlgbmykaqdy.supabase.co'
-import os
-env = open(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), '.env.local')).read()
-PUB = re.search(r'VITE_SUPABASE_ANON_KEY=(\S+)', env).group(1)   # the PUBLIC key (it is in the site bundle anyway)
+# Another copy of the portal: LIVE_SITE=https://portal.example.com/ LIVE_API=https://<ref>.supabase.co LIVE_KEY=<public key>
+import json, os, re, sys, urllib.request, urllib.error
+from urllib.parse import urlsplit
+SITE = (os.environ.get('LIVE_SITE') or 'https://imndllnuri.github.io/aen-bina-yon/').rstrip('/') + '/'
+API = (os.environ.get('LIVE_API') or 'https://dogcevoorjlgbmykaqdy.supabase.co').rstrip('/')
+ORIGIN = '{0.scheme}://{0.netloc}'.format(urlsplit(SITE))
+if os.environ.get('LIVE_KEY'):
+    PUB = os.environ['LIVE_KEY']
+elif os.environ.get('LIVE_API'):
+    sys.exit('Set LIVE_KEY too: the key in .env.local belongs to the demo project.')
+else:
+    env = open(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), '.env.local')).read()
+    PUB = re.search(r'VITE_SUPABASE_ANON_KEY=(\S+)', env).group(1)   # the PUBLIC key (it is in the site bundle anyway)
 ok = fail = 0
 def check(name, cond, detail=''):
     global ok, fail
@@ -26,7 +33,7 @@ scripts = re.findall(r'src="([^"]+\.js)"', html.decode())
 check('the page loads a script bundle', len(scripts) >= 1, str(scripts))
 text = ''
 for s in scripts:
-    u = 'https://imndllnuri.github.io' + s if s.startswith('/') else s
+    u = ORIGIN + s if s.startswith('/') else s
     st, b, _ = get(u); text += b.decode('utf-8', 'ignore')
 for a in set(re.findall(r'assets/[A-Za-z0-9_.-]+\.js', text)):
     st, b, _ = get(SITE + a); text += b.decode('utf-8', 'ignore')
@@ -137,7 +144,7 @@ for method, path, body in [('POST', 'site_members', {'profile_id': UUID, 'site_i
     st, b, _ = get(f'{API}/rest/v1/{path}', H, method, json.dumps(body).encode() if body else None)
     check(f'a visitor cannot {method} site_members (HTTP {st})', st in (401, 403), b[:120])
 # the invite function wants a logged-in admin: with only the public key it must say 401 and create nothing
-st, b, _ = get(f'{API}/functions/v1/invite-resident', {**H, 'origin': 'https://imndllnuri.github.io'}, 'POST', json.dumps({'action': 'invite-admin', 'email': 'nobody@example.invalid', 'fullName': 'Test Kişi', 'siteId': UUID}).encode())
+st, b, _ = get(f'{API}/functions/v1/invite-resident', {**H, 'origin': ORIGIN}, 'POST', json.dumps({'action': 'invite-admin', 'email': 'nobody@example.invalid', 'fullName': 'Test Kişi', 'siteId': UUID}).encode())
 check(f'the invite function refuses a call without a login (HTTP {st})', st in (401, 403), b[:120])
 
 print('10. SLICE 14: A VISITOR CANNOT TOUCH THE LATE FEES')

@@ -8,6 +8,7 @@ import {
   linkTypeFor,
   normalizeEmail,
   parseRequest,
+  siteTarget,
   STATUS_FOR,
   type ErrorCode,
 } from './logic'
@@ -205,6 +206,34 @@ describe('CORS and redirect address (only the two known sites)', () => {
     expect(inviteRedirectFor('https://evil.example')).toBeNull()
     expect(inviteRedirectFor(null)).toBeNull()
   })
+})
+
+describe('a project with its own address (SITE_URL)', () => {
+  const own = 'https://Portal.Ornek.com.tr'
+
+  it('allows its own origin and the local dev site, and no longer the demo', () => {
+    expect(corsHeadersFor('https://portal.ornek.com.tr', own)['Access-Control-Allow-Origin']).toBe('https://portal.ornek.com.tr')
+    expect(corsHeadersFor('http://localhost:5173', own)['Access-Control-Allow-Origin']).toBe('http://localhost:5173')
+    expect(corsHeadersFor('https://imndllnuri.github.io', own)).not.toHaveProperty('Access-Control-Allow-Origin')
+    expect(corsHeadersFor('https://portal.ornek.com.tr.evil.example', own)).not.toHaveProperty('Access-Control-Allow-Origin')
+    expect(corsHeadersFor('http://portal.ornek.com.tr', own)).not.toHaveProperty('Access-Control-Allow-Origin')
+  })
+
+  it('builds invite links with its own path', () => {
+    expect(inviteRedirectFor('https://portal.ornek.com.tr', own)).toBe('https://portal.ornek.com.tr/?flow=invite')
+    expect(inviteRedirectFor('https://x.example', 'https://x.example/portal')).toBe('https://x.example/portal/?flow=invite')
+    expect(inviteRedirectFor('https://x.example', 'https://x.example/portal/')).toBe('https://x.example/portal/?flow=invite')
+    expect(inviteRedirectFor('https://imndllnuri.github.io', own)).toBeNull()
+  })
+
+  it.each(['', '   ', undefined, null, 'portal.ornek.com.tr', 'http://portal.ornek.com.tr', 'javascript:alert(1)', 'https://a.com/?x=1', 'https://user@a.com/'])(
+    'treats %j as not set: only the demo address and the dev site are allowed',
+    (value) => {
+      expect(siteTarget(value)).toEqual({ origin: 'https://imndllnuri.github.io', path: '/aen-bina-yon/' })
+      expect(corsHeadersFor('https://portal.ornek.com.tr', value)).not.toHaveProperty('Access-Control-Allow-Origin')
+      expect(corsHeadersFor('https://a.com', value)).not.toHaveProperty('Access-Control-Allow-Origin')
+    },
+  )
 })
 
 describe('decideLink: who may get a sign-in link (impersonation guard)', () => {

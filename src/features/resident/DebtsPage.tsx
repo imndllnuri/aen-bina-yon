@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import { ErrorBlock, LoadingBlock } from '@/components/StateBlocks'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { site } from '@/config/site'
 import { todayIstanbul } from '@/lib/format'
 import { formatKurus } from '@/lib/money'
 import type { MyUnit } from './api'
@@ -81,7 +82,11 @@ function DebtsContent({ unit }: { unit: MyUnit }) {
             <Button variant="ghost" onClick={() => setSelected(new Set())}>
               Temizle
             </Button>
-            <Button onClick={() => navigate('/odeme', { state: { chargeIds: payable.map((l) => l.id) } })}>Seçilenleri Öde ({formatKurus(total)})</Button>
+            {site.onlinePayment ? (
+              <Button onClick={() => navigate('/odeme', { state: { chargeIds: payable.map((l) => l.id) } })}>Seçilenleri Öde ({formatKurus(total)})</Button>
+            ) : (
+              <Button onClick={() => navigate('/havale-bildirimi')}>Havale Bildir</Button>
+            )}
           </div>
         </div>
       )}
@@ -92,7 +97,7 @@ function DebtsContent({ unit }: { unit: MyUnit }) {
 /** Borçlarım: the lines in four tabs, the statement (ekstre), and "pay the selected ones". */
 export function DebtsPage() {
   return (
-    <ResidentGate title="Borçlarım" description="Daireniz için yazılan borçlar. Ödemek istediklerinizi seçin.">
+    <ResidentGate title="Borçlarım" description={site.onlinePayment ? 'Daireniz için yazılan borçlar. Ödemek istediklerinizi seçin.' : 'Daireniz için yazılan borçlar. Seçtiklerinizin toplamını görebilirsiniz.'}>
       {/* key: a different unit starts with an empty selection */}
       {(unit) => <DebtsContent key={unit.unitId} unit={unit} />}
     </ResidentGate>
