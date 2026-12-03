@@ -20,6 +20,7 @@ export const AUTH_QUERY_KEY = ['auth'] as const
 /**
  * Reads the session, then loads the user's memberships once:
  *  - a row in site_members with role "admin"  -> admin
+ *  - a row in company_owners                  -> admin too (an owner may have no site yet)
  *  - a current row in unit_residents          -> resident (end_date = the day they moved out)
  * Row Level Security makes sure a user only ever sees their own rows.
  * A deactivated person (profiles.is_active = false) gets no roles.
@@ -32,8 +33,9 @@ export async function loadAuthState(): Promise<AuthState> {
 
   const userId = data.session.user.id
   const today = todayIstanbul()
-  const [members, residents, profile] = await Promise.all([
+  const [members, owned, residents, profile] = await Promise.all([
     supabase.from('site_members').select('role').eq('profile_id', userId),
+    supabase.from('company_owners').select('company_id').eq('profile_id', userId),
     supabase
       .from('unit_residents')
       .select('relation')
@@ -43,6 +45,7 @@ export async function loadAuthState(): Promise<AuthState> {
     supabase.from('profiles').select('is_active').eq('id', userId).maybeSingle(),
   ])
   if (members.error) throw members.error
+  if (owned.error) throw owned.error
   if (residents.error) throw residents.error
   if (profile.error) throw profile.error
 
@@ -53,7 +56,7 @@ export async function loadAuthState(): Promise<AuthState> {
   }
 
   const roles: Role[] = []
-  if (members.data.some((row) => row.role === 'admin')) roles.push('admin')
+  if (members.data.some((row) => row.role === 'admin') || owned.data.length > 0) roles.push('admin')
   if (residents.data.length > 0) roles.push('resident')
   return { status: 'signed-in', session: data.session, roles, active: true }
 }

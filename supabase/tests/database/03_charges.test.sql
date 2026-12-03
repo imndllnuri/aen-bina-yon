@@ -102,9 +102,11 @@ insert into public.site_members (profile_id, site_id, role) values
   ('d1000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-0000000000a1', 'admin'),
   ('a2000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-0000000000a2', 'admin');
 update public.profiles set is_active = false where id = 'd1000000-0000-0000-0000-000000000001';
-insert into public.unit_residents (unit_id, profile_id, relation) values
-  ('40000000-0000-0000-0000-000000000001', 'b1000000-0000-0000-0000-000000000001', 'owner'),
-  ('40000000-0000-0000-0000-000000000002', 'b2000000-0000-0000-0000-000000000002', 'tenant');
+-- A fixed move-in date: a tenant only sees lines due after it, and the charges below are due on fixed days too.
+-- (With the default, "today", this file began to fail on 1 December 2026.)
+insert into public.unit_residents (unit_id, profile_id, relation, start_date) values
+  ('40000000-0000-0000-0000-000000000001', 'b1000000-0000-0000-0000-000000000001', 'owner', date '2026-01-01'),
+  ('40000000-0000-0000-0000-000000000002', 'b2000000-0000-0000-0000-000000000002', 'tenant', date '2026-01-01');
 
 -- The company trigger already created the charge types. Give three of them a known id.
 update public.charge_types set id = 'cccccccc-0000-0000-0000-000000000001'

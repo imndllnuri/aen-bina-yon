@@ -52,6 +52,7 @@ beforeEach(() => {
   mocks.session = session
   mocks.tables = {
     site_members: ok([]),
+    company_owners: ok([]),
     unit_residents: ok([]),
     profiles: ok({ is_active: true }),
   }
@@ -71,6 +72,23 @@ describe('loadAuthState', () => {
   it('gives the admin role for an admin membership', async () => {
     mocks.tables.site_members = ok([{ role: 'admin' }])
     expect(await loadAuthState()).toMatchObject({ status: 'signed-in', roles: ['admin'], active: true })
+  })
+
+  it('gives the admin role to a company owner who has no site yet', async () => {
+    mocks.tables.company_owners = ok([{ company_id: 'c1' }])
+    expect(await loadAuthState()).toMatchObject({ roles: ['admin'], active: true })
+  })
+
+  it('names the admin role once for an owner who also has site rows', async () => {
+    mocks.tables.company_owners = ok([{ company_id: 'c1' }])
+    mocks.tables.site_members = ok([{ role: 'admin' }])
+    expect(await loadAuthState()).toMatchObject({ roles: ['admin'] })
+  })
+
+  it('gives a deactivated owner nothing', async () => {
+    mocks.tables.company_owners = ok([{ company_id: 'c1' }])
+    mocks.tables.profiles = ok({ is_active: false })
+    expect(await loadAuthState()).toMatchObject({ roles: [], active: false })
   })
 
   it('does not treat a staff or auditor membership as admin', async () => {
@@ -100,7 +118,7 @@ describe('loadAuthState', () => {
     expect(await loadAuthState()).toMatchObject({ status: 'signed-in', roles: [], active: false })
   })
 
-  it.each(['site_members', 'unit_residents', 'profiles'])('fails loudly when reading %s fails (the page then offers "try again")', async (table) => {
+  it.each(['site_members', 'company_owners', 'unit_residents', 'profiles'])('fails loudly when reading %s fails (the page then offers "try again")', async (table) => {
     mocks.tables[table] = { data: null, error: new Error('boom') }
     await expect(loadAuthState()).rejects.toThrow('boom')
   })

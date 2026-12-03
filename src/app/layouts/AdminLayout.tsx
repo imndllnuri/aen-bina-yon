@@ -3,6 +3,7 @@ import {
   ChartColumn,
   CreditCard,
   FileText,
+  Hotel,
   House,
   Landmark,
   LogOut,
@@ -34,7 +35,13 @@ import { useSignOut } from '@/lib/auth'
 // Sidebar groups from the plan (section 8). Only the pages that exist in Faz 1 are listed.
 const groups: NavGroup[] = [
   { items: [{ to: '/yonetim', label: 'Genel Bakış', icon: House, end: true }] },
-  { title: 'Yapı', items: [{ to: '/yonetim/daireler', label: 'Daireler', icon: Building2 }] },
+  {
+    title: 'Yapı',
+    items: [
+      { to: '/yonetim/siteler', label: 'Siteler', icon: Hotel },
+      { to: '/yonetim/daireler', label: 'Daireler', icon: Building2 },
+    ],
+  },
   {
     title: 'Kişiler',
     items: [

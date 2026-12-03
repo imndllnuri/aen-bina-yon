@@ -139,9 +139,12 @@ describe('parseRequest: admin-link', () => {
 })
 
 describe('decideAdminLink: a pending admin may get a fresh link from an admin of the same site', () => {
-  const pendingAdmin = { isCaller: false, isActive: true, isAdminOfThisSite: true, kvkkConsentAt: null }
+  const pendingAdmin = { isCaller: false, isCompanyOwner: false, isActive: true, isAdminOfThisSite: true, kvkkConsentAt: null }
   it('allows an active admin of this site who has not finished the invite page', () => {
     expect(decideAdminLink(pendingAdmin)).toEqual({ allowed: true })
+  })
+  it('never gives a link for a company owner, even one who has not finished the invite page', () => {
+    expect(decideAdminLink({ ...pendingAdmin, isCompanyOwner: true })).toEqual({ allowed: false, reason: 'owner' })
   })
   it('never gives a link for the admin themselves', () => {
     expect(decideAdminLink({ ...pendingAdmin, isCaller: true })).toEqual({ allowed: false, reason: 'self' })
@@ -156,9 +159,10 @@ describe('decideAdminLink: a pending admin may get a fresh link from an admin of
     expect(decideAdminLink({ ...pendingAdmin, kvkkConsentAt: '2026-11-08T10:00:00Z' })).toEqual({ allowed: false, reason: 'already_active' })
   })
   it('checks "self" first, then "inactive", then "not an admin", then "already active"', () => {
-    expect(decideAdminLink({ isCaller: true, isActive: false, isAdminOfThisSite: false, kvkkConsentAt: 'x' })).toMatchObject({ reason: 'self' })
-    expect(decideAdminLink({ isCaller: false, isActive: false, isAdminOfThisSite: false, kvkkConsentAt: 'x' })).toMatchObject({ reason: 'inactive' })
-    expect(decideAdminLink({ isCaller: false, isActive: true, isAdminOfThisSite: false, kvkkConsentAt: 'x' })).toMatchObject({ reason: 'not_admin' })
+    expect(decideAdminLink({ isCaller: true, isCompanyOwner: true, isActive: false, isAdminOfThisSite: false, kvkkConsentAt: 'x' })).toMatchObject({ reason: 'self' })
+    expect(decideAdminLink({ isCaller: false, isCompanyOwner: true, isActive: false, isAdminOfThisSite: false, kvkkConsentAt: 'x' })).toMatchObject({ reason: 'owner' })
+    expect(decideAdminLink({ isCaller: false, isCompanyOwner: false, isActive: false, isAdminOfThisSite: false, kvkkConsentAt: 'x' })).toMatchObject({ reason: 'inactive' })
+    expect(decideAdminLink({ isCaller: false, isCompanyOwner: false, isActive: true, isAdminOfThisSite: false, kvkkConsentAt: 'x' })).toMatchObject({ reason: 'not_admin' })
   })
 })
 
@@ -237,10 +241,14 @@ describe('a project with its own address (SITE_URL)', () => {
 })
 
 describe('decideLink: who may get a sign-in link (impersonation guard)', () => {
-  const pendingResident = { isCaller: false, isActive: true, hasSiteMembership: false, kvkkConsentAt: null }
+  const pendingResident = { isCaller: false, isCompanyOwner: false, isActive: true, hasSiteMembership: false, kvkkConsentAt: null }
 
   it('allows a plain resident who has not finished the invite page', () => {
     expect(decideLink(pendingResident)).toEqual({ allowed: true })
+  })
+
+  it('never gives a link for a company owner, also one with no site yet', () => {
+    expect(decideLink({ ...pendingResident, isCompanyOwner: true })).toEqual({ allowed: false, reason: 'owner' })
   })
 
   it('never gives a link for the admin themselves', () => {
@@ -263,7 +271,7 @@ describe('decideLink: who may get a sign-in link (impersonation guard)', () => {
   })
 
   it('checks "self" before anything else, even for a pending resident', () => {
-    expect(decideLink({ isCaller: true, isActive: false, hasSiteMembership: true, kvkkConsentAt: 'x' })).toMatchObject({ reason: 'self' })
+    expect(decideLink({ isCaller: true, isCompanyOwner: true, isActive: false, hasSiteMembership: true, kvkkConsentAt: 'x' })).toMatchObject({ reason: 'self' })
   })
 })
 

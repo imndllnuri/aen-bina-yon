@@ -5,10 +5,16 @@ const row = (over: Partial<AuditLike>): AuditLike => ({ table: 'payments', actio
 const plain = (s: string) => s.replace(/\u00a0/g, ' ')
 
 describe('names', () => {
-  it('names every audited table in Turkish (twelve of them)', () => {
-    expect(Object.keys(TABLE_LABEL)).toHaveLength(12)
+  it('names every audited table in Turkish (fourteen of them)', () => {
+    expect(Object.keys(TABLE_LABEL)).toHaveLength(14)
     expect(tableLabel('payments')).toBe('Ödeme')
     expect(tableLabel('companies')).toBe('Firma / ayarlar')
+    expect(tableLabel('sites')).toBe('Site')
+    expect(tableLabel('company_owners')).toBe('Şirket yöneticisi')
+  })
+  it('says which site and which owner a row is about', () => {
+    expect(summarize(row({ table: 'sites', newData: { name: 'Güneş Sitesi' } }))).toBe('Güneş Sitesi')
+    expect(summarize(row({ table: 'company_owners', newData: { person: 'Olcay Sahip' } }))).toBe('Olcay Sahip')
   })
   it('shows a table or field this version does not know as it is', () => {
     expect(tableLabel('from_the_future')).toBe('from_the_future')

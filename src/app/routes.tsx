@@ -14,6 +14,7 @@ import { ContactMessagesPage } from '@/features/admin/ContactMessagesPage'
 import { QuoteRequestsPage } from '@/features/admin/QuoteRequestsPage'
 import { ReportsPage } from '@/features/admin/ReportsPage'
 import { SettingsPage } from '@/features/admin/SettingsPage'
+import { SitesPage } from '@/features/admin/SitesPage'
 import { BorclandirmaPage } from '@/features/admin/BorclandirmaPage'
 import { AdminPaymentsPage } from '@/features/admin/PaymentsPage'
 import { AdminRequestDetailPage } from '@/features/admin/RequestDetailPage'
@@ -104,6 +105,7 @@ export const routes: RouteObject[] = [
     ),
     children: [
       { index: true, element: <AdminDashboardPage /> },
+      { path: 'siteler', element: <SitesPage /> },
       { path: 'daireler', element: <UnitsPage /> },
       { path: 'sakinler', element: <ResidentsPage /> },
       { path: 'yoneticiler', element: <AdminsPage /> },

@@ -193,11 +193,10 @@ select isnt_empty($$update public.profiles set phone = '05001112233' where id = 
   'admin can edit a resident phone number');
 select is((select count(*)::int from public.quote_requests where name = 'Ahmet Yılmaz'), 1,
   'admin can read quote requests');
-select isnt_empty($$insert into public.sites (company_id, name) values ('10000000-0000-0000-0000-0000000000c1', 'Site Yeni') returning id$$,
-  'admin can create a site in their company and get the new row back (insert ... returning)');
-select is((select count(*)::int from public.site_members m join public.sites s on s.id = m.site_id
-           where s.name = 'Site Yeni' and m.profile_id = 'a1000000-0000-0000-0000-000000000001' and m.role = 'admin'), 1,
-  '...and becomes admin of the new site');
+select throws_ok($$insert into public.sites (company_id, name) values ('10000000-0000-0000-0000-0000000000c1', 'Site Yeni')$$,
+  '42501', null, 'a site admin cannot create a site (0015: only a company owner can, see 15_company_owners.test.sql)');
+select is((select count(*)::int from public.sites where name = 'Site Yeni'), 0,
+  '...and no such site appeared');
 select throws_ok($$insert into public.sites (company_id, name) values ('10000000-0000-0000-0000-0000000000c2', 'Foreign')$$,
   '42501', null, 'admin cannot create a site in another company');
 select throws_ok($$insert into public.site_members (profile_id, site_id, role)

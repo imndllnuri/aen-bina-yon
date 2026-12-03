@@ -53,6 +53,7 @@ function AdminsContent({ site, inviteOpen, onInviteOpenChange }: { site: AdminSi
                     <p className="break-all text-sm text-muted-foreground">{a.email ?? '—'}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    {a.isOwner && <Badge variant="secondary">Şirket yöneticisi</Badge>}
                     {pending && <Badge variant="outline">Davet bekliyor</Badge>}
                     {!a.isActive && <Badge variant="destructive">Hesap devre dışı</Badge>}
                     {a.isActive && !pending && <Badge>Etkin</Badge>}
@@ -68,7 +69,9 @@ function AdminsContent({ site, inviteOpen, onInviteOpenChange }: { site: AdminSi
                     <dd>{formatDate(a.since.slice(0, 10))}</dd>
                   </div>
                 </dl>
-                {a.isSelf ? (
+                {a.isOwner ? (
+                  <p className="text-xs text-muted-foreground">Şirket yöneticisi bütün sitelerin yöneticisidir; listeden çıkarılamaz.</p>
+                ) : a.isSelf ? (
                   <p className="text-xs text-muted-foreground">Kendinizi listeden çıkaramazsınız. Bunu başka bir yönetici yapabilir.</p>
                 ) : (
                   <div className="flex flex-wrap gap-2">

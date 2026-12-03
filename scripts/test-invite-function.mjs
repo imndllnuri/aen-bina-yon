@@ -240,10 +240,25 @@ try {
   const probeOther = await call('staff', adminBody({ email: users.adminB.email, fullName: 'Admin B' }))
   check('57 ...and the same with the e-mail of another company\'s account (403, not "email_in_use_elsewhere")', probeOther.status === 403 && probeOther.json?.error === 'forbidden', JSON.stringify(probeOther.json))
 
+  console.log('--- a company owner is out of a site admin\'s reach ---')
+  // The owner has not finished the invite page: for any other pending person a site admin would get a sign-in link.
+  await makeUser('owner', 'Şirket Sahibi')
+  sql(`insert into public.company_owners (company_id, profile_id) values ('${ids.company1}', '${users.owner.id}');`)
+  const ownerAdminLink = await call('adminA', { action: 'admin-link', siteId: ids.site1, profileId: users.owner.id })
+  check('58 a site admin asking for the OWNER\'s admin link -> 403, no link', ownerAdminLink.status === 403 && !ownerAdminLink.json?.link, JSON.stringify(ownerAdminLink.json))
+  const ownerAsResident = await call('adminA', invite({ email: users.owner.email, fullName: 'Şirket Sahibi' }))
+  check('59 linking the owner to a unit gives no sign-in link', !ownerAsResident.json?.link, JSON.stringify({ status: ownerAsResident.status, error: ownerAsResident.json?.error }))
+  const ownerRelink = await call('adminA', { action: 'link', profileId: users.owner.id })
+  check('60 ...and asking for a resident link for the owner -> 403, no link', ownerRelink.status === 403 && !ownerRelink.json?.link, JSON.stringify(ownerRelink.json))
+  const ownerAsAdmin = await call('adminA', adminBody({ email: users.owner.email, fullName: 'Şirket Sahibi' }))
+  check('61 inviting the owner as admin -> already linked, no link', ownerAsAdmin.json?.error === 'already_linked' && !ownerAsAdmin.json?.link, JSON.stringify(ownerAsAdmin.json))
+  const byOwner = await call('owner', { action: 'admin-link', siteId: ids.site1, profileId: newAdminId })
+  check('62 the owner, as an admin of the site, can renew a pending admin\'s link', byOwner.status === 200 && typeof byOwner.json?.link === 'string', JSON.stringify({ status: byOwner.status, error: byOwner.json?.error }))
+
   console.log('--- hygiene ---')
   const logs = execSync(`docker logs --since ${startedAt} supabase_edge_runtime_aen-bina-yon 2>&1 || true`).toString()
   const leakedInLogs = /access_token|refresh_token|verify\?token|action_link|token_hash/i.test(logs)
-  check('58 no link or token appears in the function logs', !leakedInLogs, leakedInLogs ? logs.split('\n').filter((l) => /token|action_link/i.test(l)).slice(0, 2).join(' | ') : '')
+  check('63 no link or token appears in the function logs', !leakedInLogs, leakedInLogs ? logs.split('\n').filter((l) => /token|action_link/i.test(l)).slice(0, 2).join(' | ') : '')
 } finally {
   // ---- cleanup (never leave test data behind) ----
   try {

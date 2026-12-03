@@ -10,11 +10,11 @@ beforeEach(() => {
 describe('fetchAdmins', () => {
   it('asks for the admins of one site and reads each row', async () => {
     client.rpc.mockResolvedValue({
-      data: [{ profile_id: 'p1', full_name: 'Ayşe Admin', email: 'a@b.com', phone: '0532', is_active: true, kvkk_consent_at: '2026-11-12T08:00:00Z', since: '2026-11-01T08:00:00Z', is_self: true }],
+      data: [{ profile_id: 'p1', full_name: 'Ayşe Admin', email: 'a@b.com', phone: '0532', is_active: true, kvkk_consent_at: '2026-11-12T08:00:00Z', since: '2026-11-01T08:00:00Z', is_self: true, is_owner: true }],
       error: null,
     })
     expect(await fetchAdmins('s1')).toEqual([
-      { profileId: 'p1', fullName: 'Ayşe Admin', email: 'a@b.com', phone: '0532', isActive: true, activatedAt: '2026-11-12T08:00:00Z', since: '2026-11-01T08:00:00Z', isSelf: true },
+      { profileId: 'p1', fullName: 'Ayşe Admin', email: 'a@b.com', phone: '0532', isActive: true, activatedAt: '2026-11-12T08:00:00Z', since: '2026-11-01T08:00:00Z', isSelf: true, isOwner: true },
     ])
     expect(client.rpc).toHaveBeenCalledWith('list_site_admins', { p_site: 's1' })
   })

@@ -51,6 +51,7 @@ use the **local** database unless you add `--remote`.
 | `supabase/migrations/0012_admins.sql` | managing admins: `site_members` can no longer be written from the browser; `list_site_admins`, `add_site_admin`, `remove_site_admin`; the audit log names the person of an admin change (see "Yöneticiler" below) |
 | `supabase/migrations/0013_late_fees.sql` | the late-fee engine: two columns on `charges`, the formula `private.late_fee_amount`, `preview_late_fees` (writes nothing), `apply_late_fees`, guards on debts that have fee lines, a clearer bell text (see "Gecikme tazminatı" below) |
 | `supabase/migrations/0014_email.sql` | e-mail notifications: the private queue `email_outbox`, the trigger that queues one e-mail per bell message (money and announcements), the checks made again at send time, `email_claim_batch` / `email_finish` / `email_check_token` (service role only), the pg_cron timer, `save_email_settings` and `get_email_status` (see "E-posta bildirimleri" below) |
+| `supabase/migrations/0015_company_owners.sql` | the company owner: `company_owners`, owners are admins of every site, only an owner adds a site, owners are protected from site admins (see "Company owner and sites" below) |
 | `supabase/functions/invite-resident/` | Edge Function: an admin invites a resident and gets a one-time link (see below) |
 | `supabase/seed.sql` | Demo site: 2 blocks, 16 units (local `db reset` only) |
 | `supabase/tests/database/` | pgTAP tests: who can see and change what (RLS) |
@@ -570,6 +571,33 @@ curl -s -X POST http://127.0.0.1:54321/auth/v1/admin/generate_link \
 ```
 
 Only `http://localhost:5173/**` and the Pages URL are allowed as redirect addresses.
+
+## Company owner and sites (migration 0015)
+
+A management company may start with **no site**. Its **owner** (`company_owners`, "Şirket yöneticisi") can sign in anyway,
+reads the quote requests and contact messages, and is the only one who adds a site (page `/#/yonetim/siteler`, or the
+"İlk sitenizi ekleyin" box shown on any page that needs a site).
+
+- An owner is an **admin of every site** of the company (triggers write the `site_members` rows), so bells, e-mails and
+  every older rule include them. `remove_site_admin` refuses to take an owner out.
+- A site admin who is not an owner **cannot** add a site, switch the owner's account off, change the owner's name or phone,
+  or get a sign-in link for the owner (the invite function refuses).
+- Nobody writes `company_owners` from the browser. Set up the first owner by hand (never with `seed.sql`): create the user
+  in the dashboard (Authentication → Users → Add user, with a temporary password that the person changes on Profil), then:
+
+  ```sql
+  with company as (
+    insert into public.companies (name) values ('<company name>') returning id
+  )
+  insert into public.company_owners (company_id, profile_id)
+  select company.id, '<user-uuid>' from company;
+  ```
+
+- A company **without** an owner (the demo) works as before, except that its site admins can no longer add sites.
+- **Rollout order:** apply `0015` and deploy `invite-resident` **before** publishing the new front end: signing in reads
+  `company_owners`.
+- Still company-wide, not per site: bank accounts, due day, grace days and the late-fee rate.
+- Tests: `supabase/tests/database/15_company_owners.test.sql`, `scripts/dev/browser-s16.mjs`, breaks `scripts/dev/breaks/s16-*.py`.
 
 ## A copy for a customer (own domain)
 

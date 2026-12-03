@@ -13,7 +13,7 @@ const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
 vi.mock('sonner', () => ({ toast }))
 
 const row = (over: Partial<AdminRow> = {}): AdminRow => ({
-  profileId: 'p1', fullName: 'Ayşe Admin', email: 'ayse@ornek.com', phone: '0532 111 22 33', isActive: true, activatedAt: '2026-11-01T08:00:00Z', since: '2026-10-05T08:00:00Z', isSelf: false, ...over,
+  profileId: 'p1', fullName: 'Ayşe Admin', email: 'ayse@ornek.com', phone: '0532 111 22 33', isActive: true, activatedAt: '2026-11-01T08:00:00Z', since: '2026-10-05T08:00:00Z', isSelf: false, isOwner: false, ...over,
 })
 const self = row({ isSelf: true })
 const other = row({ profileId: 'p2', fullName: 'Berk Admin', email: 'berk@ornek.com', phone: null, since: '2026-11-10T09:00:00Z' })
@@ -68,6 +68,15 @@ describe('Yöneticiler: the list', () => {
     expect(within(await card('Ceren Bekleyen')).getByRole('button', { name: 'Ceren Bekleyen için yeni bağlantı' })).toBeInTheDocument()
     expect(within(await card('Ceren Bekleyen')).getByRole('button', { name: 'Ceren Bekleyen yöneticiliğini kaldır' })).toBeInTheDocument()
     expect(within(await card('Deniz Kapalı')).queryByRole('button', { name: /yeni bağlantı/ })).not.toBeInTheDocument()
+  })
+  it('marks the company owner and offers no remove button and no new link for them, even while pending', async () => {
+    admins.fetchAdmins.mockResolvedValue([self, row({ profileId: 'p9', fullName: 'Olcay Sahip', activatedAt: null, isOwner: true })])
+    open()
+    const c = await card('Olcay Sahip')
+    expect(within(c).getByText('Şirket yöneticisi')).toBeInTheDocument()
+    expect(within(c).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(c).getByText(/bütün sitelerin yöneticisidir/)).toBeInTheDocument()
+    expect(within(await card('Ayşe Admin')).queryByText('Şirket yöneticisi')).not.toBeInTheDocument()
   })
   it('shows "try again" when the list cannot be loaded', async () => {
     admins.fetchAdmins.mockRejectedValueOnce(new Error('boom'))

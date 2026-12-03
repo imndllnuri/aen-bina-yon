@@ -20,19 +20,58 @@ export interface AdminSite {
   name: string
   /** Charge types belong to the company, not to the site. */
   companyId: string
+  address?: string | null
+  il?: string | null
+  ilce?: string | null
 }
 
 /** The sites this person ADMINISTERS. (The sites table also lists sibling sites of the company.) */
 export async function fetchAdminSites(userId: string): Promise<AdminSite[]> {
   const { data, error } = await client()
     .from('site_members')
-    .select('role, sites!inner(id, name, company_id)')
+    .select('role, sites!inner(id, name, company_id, address, il, ilce)')
     .eq('profile_id', userId)
     .eq('role', 'admin')
   if (error) throw error
   return data
-    .map((row) => ({ id: row.sites.id, name: row.sites.name, companyId: row.sites.company_id }))
+    .map((row) => ({ id: row.sites.id, name: row.sites.name, companyId: row.sites.company_id, address: row.sites.address, il: row.sites.il, ilce: row.sites.ilce }))
     .sort((a, b) => a.name.localeCompare(b.name, 'tr'))
+}
+
+export interface OwnedCompany {
+  id: string
+  name: string
+}
+
+/** The companies this person OWNS (migration 0015). Only an owner may add a site. */
+export async function fetchOwnedCompanies(userId: string): Promise<OwnedCompany[]> {
+  const { data, error } = await client().from('company_owners').select('companies!inner(id, name)').eq('profile_id', userId)
+  if (error) throw error
+  return data.map((row) => ({ id: row.companies.id, name: row.companies.name })).sort((a, b) => a.name.localeCompare(b.name, 'tr'))
+}
+
+export interface SiteInput {
+  name: string
+  address: string | null
+  il: string | null
+  ilce: string | null
+}
+
+/** Adds a site. The database lets only an owner do it and makes the owner its admin. */
+export async function createSite(companyId: string, input: SiteInput): Promise<string> {
+  const { data, error } = await client()
+    .from('sites')
+    .insert({ company_id: companyId, ...input })
+    .select('id')
+    .single()
+  if (error) throw error
+  return data.id
+}
+
+/** Changes a site. Row security silently skips a site the person does not administer, so one row must come back. */
+export async function updateSite(siteId: string, input: SiteInput): Promise<void> {
+  const { error } = await client().from('sites').update(input).eq('id', siteId).select('id').single()
+  if (error) throw error
 }
 
 // ---------------------------------------------------------------------------

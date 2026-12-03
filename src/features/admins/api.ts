@@ -20,6 +20,8 @@ export interface AdminRow {
   /** Admin of this site since. */
   since: string
   isSelf: boolean
+  /** A company owner (migration 0015): admin of every site, cannot be removed or given a link by others. */
+  isOwner: boolean
 }
 
 export async function fetchAdmins(siteId: string): Promise<AdminRow[]> {
@@ -34,6 +36,7 @@ export async function fetchAdmins(siteId: string): Promise<AdminRow[]> {
     activatedAt: row.kvkk_consent_at,
     since: row.since,
     isSelf: row.is_self,
+    isOwner: row.is_owner,
   }))
 }
 

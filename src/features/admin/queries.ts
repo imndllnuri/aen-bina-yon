@@ -1,10 +1,11 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
 import { useAuthState } from '@/lib/auth'
-import { fetchAdminPayments, fetchAdminSites, fetchBatches, fetchBlocks, fetchChargeTypes, fetchCharges, fetchPlans, fetchResidents, fetchUnits, type ChargeFilters } from './api'
+import { fetchAdminPayments, fetchAdminSites, fetchBatches, fetchBlocks, fetchChargeTypes, fetchCharges, fetchOwnedCompanies, fetchPlans, fetchResidents, fetchUnits, type ChargeFilters } from './api'
 
 export const adminKeys = {
   sites: (userId: string) => ['admin', 'sites', userId] as const,
+  ownedCompanies: (userId: string) => ['admin', 'owned-companies', userId] as const,
   blocks: (siteId: string) => ['admin', 'blocks', siteId] as const,
   units: (siteId: string) => ['admin', 'units', siteId] as const,
   residents: (siteId: string) => ['admin', 'residents', siteId] as const,
@@ -53,6 +54,23 @@ export function useSelectedSite() {
   }, [])
 
   return { sites: list, site, selectSite, isPending: sites.isPending, isError: sites.isError, refetch: sites.refetch }
+}
+
+/** The companies the signed-in person owns (empty for everybody else). `enabled: false` asks nothing. */
+export function useOwnedCompanies({ enabled = true }: { enabled?: boolean } = {}) {
+  const auth = useAuthState()
+  const userId = auth.data?.status === 'signed-in' ? auth.data.session.user.id : null
+  return useQuery({
+    queryKey: adminKeys.ownedCompanies(userId ?? ''),
+    queryFn: () => fetchOwnedCompanies(userId!),
+    enabled: enabled && userId !== null,
+  })
+}
+
+/** Reloads the list of sites after one was added or changed (every page's site picker reads it). */
+export function useRefreshSites() {
+  const queryClient = useQueryClient()
+  return () => queryClient.invalidateQueries({ queryKey: ['admin', 'sites'] })
 }
 
 export const useBlocks = (siteId: string) => useQuery({ queryKey: adminKeys.blocks(siteId), queryFn: () => fetchBlocks(siteId) })

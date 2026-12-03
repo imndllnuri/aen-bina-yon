@@ -87,6 +87,12 @@ async function issueLink(admin: Admin, userId: string, redirectTo: string): Prom
   return linkError ? null : (data?.properties?.action_link ?? null)
 }
 
+/** Is this person an owner of a company? When the question cannot be answered the answer is "yes": no link. */
+async function isCompanyOwner(admin: Admin, profileId: string): Promise<boolean> {
+  const { count, error } = await admin.from('company_owners').select('profile_id', { count: 'exact', head: true }).eq('profile_id', profileId)
+  return Boolean(error) || (count ?? 0) > 0
+}
+
 /** May the admin get a link for this (existing) person? Applies decideLink() to real data. */
 async function linkAllowed(admin: Admin, callerId: string, profileId: string): Promise<'ok' | ErrorCode> {
   const { data: profile } = await admin.from('profiles').select('id, is_active, kvkk_consent_at').eq('id', profileId).maybeSingle()
@@ -94,6 +100,7 @@ async function linkAllowed(admin: Admin, callerId: string, profileId: string): P
   const { count } = await admin.from('site_members').select('profile_id', { count: 'exact', head: true }).eq('profile_id', profileId)
   const decision = decideLink({
     isCaller: profileId === callerId,
+    isCompanyOwner: await isCompanyOwner(admin, profileId),
     isActive: Boolean(profile.is_active),
     hasSiteMembership: (count ?? 0) > 0,
     kvkkConsentAt: profile.kvkk_consent_at ?? null,
@@ -170,6 +177,7 @@ async function adminLinkAllowed(admin: Admin, callerId: string, siteId: string, 
   const { data: member } = await admin.from('site_members').select('profile_id').eq('profile_id', profileId).eq('site_id', siteId).eq('role', 'admin').maybeSingle()
   const decision = decideAdminLink({
     isCaller: profileId === callerId,
+    isCompanyOwner: await isCompanyOwner(admin, profileId),
     isActive: Boolean(profile.is_active),
     isAdminOfThisSite: Boolean(member),
     kvkkConsentAt: profile.kvkk_consent_at ?? null,

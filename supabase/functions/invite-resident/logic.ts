@@ -201,6 +201,8 @@ export const STATUS_FOR: Record<ErrorCode, number> = {
 // people reset their own password by e-mail.
 export interface LinkSubject {
   isCaller: boolean
+  /** Has any row in company_owners. An owner holds more than a site admin: nobody gets a link for them. */
+  isCompanyOwner: boolean
   isActive: boolean
   /** Has any row in site_members (admin, auditor or staff of any site). */
   hasSiteMembership: boolean
@@ -208,10 +210,11 @@ export interface LinkSubject {
   kvkkConsentAt: string | null
 }
 
-export type LinkDecision = { allowed: true } | { allowed: false; reason: 'self' | 'inactive' | 'staff' | 'already_active' }
+export type LinkDecision = { allowed: true } | { allowed: false; reason: 'self' | 'owner' | 'inactive' | 'staff' | 'already_active' }
 
 export function decideLink(subject: LinkSubject): LinkDecision {
   if (subject.isCaller) return { allowed: false, reason: 'self' }
+  if (subject.isCompanyOwner) return { allowed: false, reason: 'owner' }
   if (!subject.isActive) return { allowed: false, reason: 'inactive' }
   if (subject.hasSiteMembership) return { allowed: false, reason: 'staff' }
   if (subject.kvkkConsentAt !== null) return { allowed: false, reason: 'already_active' }
@@ -225,6 +228,8 @@ export function decideLink(subject: LinkSubject): LinkDecision {
 // the ones above, except that "is an admin of this site" is now required instead of forbidden.
 export interface AdminLinkSubject {
   isCaller: boolean
+  /** Has any row in company_owners: an owner is admin of every site, and no other admin may sign in as them. */
+  isCompanyOwner: boolean
   isActive: boolean
   /** The person has a site_members row with role admin for THIS site. */
   isAdminOfThisSite: boolean
@@ -232,10 +237,11 @@ export interface AdminLinkSubject {
   kvkkConsentAt: string | null
 }
 
-export type AdminLinkDecision = { allowed: true } | { allowed: false; reason: 'self' | 'inactive' | 'not_admin' | 'already_active' }
+export type AdminLinkDecision = { allowed: true } | { allowed: false; reason: 'self' | 'owner' | 'inactive' | 'not_admin' | 'already_active' }
 
 export function decideAdminLink(subject: AdminLinkSubject): AdminLinkDecision {
   if (subject.isCaller) return { allowed: false, reason: 'self' }
+  if (subject.isCompanyOwner) return { allowed: false, reason: 'owner' }
   if (!subject.isActive) return { allowed: false, reason: 'inactive' }
   if (!subject.isAdminOfThisSite) return { allowed: false, reason: 'not_admin' }
   if (subject.kvkkConsentAt !== null) return { allowed: false, reason: 'already_active' }

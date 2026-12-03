@@ -5,6 +5,7 @@ import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { AdminSite } from '../api'
 import { useSelectedSite } from '../queries'
+import { NoSite } from './NoSite'
 
 /**
  * Wraps an admin page. Handles "loading", "could not load" and "you administer no site", and shows
@@ -67,11 +68,7 @@ export function SiteGate({
         </div>
       )}
 
-      {!isPending && !isError && !site && (
-        <p role="status" className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">
-          Henüz yönetici olduğunuz bir site yok. Bir site eklenmesi için sistem yöneticisiyle iletişime geçin.
-        </p>
-      )}
+      {!isPending && !isError && !site && <NoSite />}
 
       {site && children(site)}
     </div>

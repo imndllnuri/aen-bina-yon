@@ -46,6 +46,17 @@ const optionalPositive = (label: string, max: number, decimals: number) =>
       return Number.isFinite(number) && number > 0 && number <= max && places <= decimals
     }, `${label}: 0'dan büyük, en fazla ${decimals} ondalıklı bir sayı yazın.`)
 
+const optionalText = (max: number) => z.string().trim().max(max, `En fazla ${max} karakter yazabilirsiniz.`)
+
+/** A site (apartment building or housing estate). The name limit is the CHECK of 0001_core.sql. */
+export const siteSchema = z.object({
+  name: z.string().trim().min(1, 'Sitenin adını yazın.').max(200, 'En fazla 200 karakter yazabilirsiniz.'),
+  il: optionalText(80),
+  ilce: optionalText(80),
+  address: optionalText(300),
+})
+export type SiteFormValues = z.infer<typeof siteSchema>
+
 export const blockSchema = z.object({
   name: z.string().trim().min(1, 'Blok adını yazın.').max(100, 'En fazla 100 karakter yazabilirsiniz.'),
 })

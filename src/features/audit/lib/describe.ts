@@ -18,6 +18,8 @@ export const TABLE_LABEL: Record<string, string> = {
   announcements: 'Duyuru',
   requests: 'Talep',
   site_members: 'Yönetici',
+  company_owners: 'Şirket yöneticisi',
+  sites: 'Site',
   companies: 'Firma / ayarlar',
 }
 export const tableLabel = (table: string) => TABLE_LABEL[table] ?? table
@@ -37,6 +39,7 @@ const FIELD_LABEL: Record<string, string> = {
   karar_no: 'Karar no', karar_date: 'Karar tarihi', created_by: 'Oluşturan', created_at: 'Oluşturulma', site_id: 'Site', company_id: 'Firma', batch_id: 'Toplu işlem',
   charge_type_id: 'Borç türü', recurring_plan_id: 'Aylık plan', day_of_month: 'Ayın günü', target: 'Hedef', note: 'Not', file_path: 'Dosya', payment_id: 'Ödeme',
   person: 'Kişi', type_: 'Tür', resend_count: 'Yeniden gönderim', last_resent_at: 'Son yeniden gönderim', rated_at: 'Puan zamanı', installments: 'Taksit', logo_url: 'Logo',
+  il: 'İl', ilce: 'İlçe',
 }
 export const fieldLabel = (key: string) => FIELD_LABEL[key] ?? key
 
@@ -113,6 +116,9 @@ export function summarize(row: AuditLike): string {
       const role = str(d.role) === 'admin' ? 'Yönetici' : str(d.role)
       return str(d.person) ? `${role}: ${str(d.person)}` : role
     }
+    case 'company_owners':
+      return str(d.person)
+    case 'sites':
     case 'companies':
       return str(d.name)
     default:

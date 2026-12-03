@@ -275,6 +275,32 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"company_owners": {
+                  Row: {
+                    "company_id": string,"created_at": string,"profile_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company_id": string,"created_at"?: string,"profile_id": string
+                  }
+                  Update: {
+                    "company_id"?: string,"created_at"?: string,"profile_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "company_owners_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "company_owners_profile_id_fkey"
+      columns: ["profile_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"contact_messages": {
                   Row: {
                     "admin_note": string | null,"created_at": string,"email": string | null,"id": string,"message": string,"name": string,"phone": string | null,"status": string
@@ -828,7 +854,7 @@ isOneToOne: false
                            },
 "list_site_admins":
 { Args: { "p_site": string }; Returns: {
-              "email": string,"full_name": string,"is_active": boolean,"is_self": boolean,"kvkk_consent_at": string,"phone": string,"profile_id": string,"since": string
+              "email": string,"full_name": string,"is_active": boolean,"is_owner": boolean,"is_self": boolean,"kvkk_consent_at": string,"phone": string,"profile_id": string,"since": string
             }[]
                            },
 "mark_announcement_read":

@@ -21,6 +21,8 @@ export function adminsErrorMessage(error: unknown): string {
       return 'Kendinizi yönetici listesinden çıkaramazsınız. Başka bir yönetici sizi çıkarabilir.'
     case 'not_admin':
       return 'Bu kişi bu sitenin yöneticisi değil (belki zaten çıkarılmış). Listeyi yenileyin.'
+    case 'owner_cannot_be_removed':
+      return 'Şirket yöneticisi bütün sitelerin yöneticisidir; listeden çıkarılamaz.'
   }
   if (e?.code === '42501' || e?.message === 'not allowed') return 'Bu işlem için yetkiniz yok.'
   return GENERIC
