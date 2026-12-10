@@ -2,54 +2,61 @@ import type { RouteObject } from 'react-router'
 import { AdminLayout } from '@/app/layouts/AdminLayout'
 import { PublicLayout } from '@/app/layouts/PublicLayout'
 import { ResidentLayout } from '@/app/layouts/ResidentLayout'
-import { ForgotPassword } from '@/features/auth/ForgotPassword'
 import { Login } from '@/features/auth/Login'
-import { SetPassword } from '@/features/auth/SetPassword'
-import { AdminAnnouncementsPage } from '@/features/admin/AnnouncementsPage'
-import { AdminDashboardPage } from '@/features/admin/DashboardPage'
-import { AuditPage } from '@/features/admin/AuditPage'
-import { AdminsPage } from '@/features/admin/AdminsPage'
-import { LateFeesPage } from '@/features/admin/LateFeesPage'
-import { ContactMessagesPage } from '@/features/admin/ContactMessagesPage'
-import { QuoteRequestsPage } from '@/features/admin/QuoteRequestsPage'
-import { ReportsPage } from '@/features/admin/ReportsPage'
-import { SettingsPage } from '@/features/admin/SettingsPage'
-import { SitesPage } from '@/features/admin/SitesPage'
-import { BorclandirmaPage } from '@/features/admin/BorclandirmaPage'
-import { AdminPaymentsPage } from '@/features/admin/PaymentsPage'
-import { AdminRequestDetailPage } from '@/features/admin/RequestDetailPage'
-import { AdminRequestsPage } from '@/features/admin/RequestsPage'
-import { ResidentsPage } from '@/features/admin/ResidentsPage'
-import { StaffPage } from '@/features/admin/StaffPage'
-import { StaffPayrollPage } from '@/features/admin/StaffPayrollPage'
-import { TransferApprovalsPage } from '@/features/admin/TransferApprovalsPage'
-import { UnitsPage } from '@/features/admin/UnitsPage'
 import { NotFound } from '@/features/NotFound'
-import { NotificationsPage } from '@/features/notifications/NotificationsPage'
-import { AnnouncementsPage } from '@/features/resident/AnnouncementsPage'
-import { CheckoutPage } from '@/features/resident/CheckoutPage'
 import { CardPaymentOnly } from '@/features/resident/components/CardPaymentOnly'
-import { DebtsPage } from '@/features/resident/DebtsPage'
-import { PanelPage } from '@/features/resident/PanelPage'
-import { PaymentResultPage } from '@/features/resident/PaymentResultPage'
-import { PaymentsPage } from '@/features/resident/PaymentsPage'
-import { RequestCreatePage } from '@/features/resident/RequestCreatePage'
-import { RequestDetailPage } from '@/features/resident/RequestDetailPage'
-import { RequestsPage } from '@/features/resident/RequestsPage'
-import { ThreeDSecurePage } from '@/features/resident/ThreeDSecurePage'
-import { TransferNoticePage } from '@/features/resident/TransferNoticePage'
-import { Contact } from '@/features/public/Contact'
-import { ProfilePage } from '@/features/profile/ProfilePage'
 import { Home } from '@/features/public/Home'
-import { Kvkk } from '@/features/public/Kvkk'
-import { Quote } from '@/features/public/Quote'
-import { Cookies } from '@/features/public/legal/Cookies'
-import { DistanceSales } from '@/features/public/legal/DistanceSales'
-import { Faq } from '@/features/public/legal/Faq'
-import { Kmk } from '@/features/public/legal/Kmk'
-import { ServiceDetail } from '@/features/public/ServiceDetail'
-import { Services } from '@/features/public/Services'
 import { RequireRole } from '@/lib/auth-guard'
+import { lazyPage, page } from './lazy-page'
+
+// The home page, the login page and the layouts stay in the main file (the usual first pages); every other page is
+// downloaded only when it is opened (see lazy-page.tsx).
+
+
+
+const ForgotPassword = lazyPage(() => import('@/features/auth/ForgotPassword').then((m) => m.ForgotPassword))
+const SetPassword = lazyPage(() => import('@/features/auth/SetPassword').then((m) => m.SetPassword))
+const AdminAnnouncementsPage = lazyPage(() => import('@/features/admin/AnnouncementsPage').then((m) => m.AdminAnnouncementsPage))
+const AdminDashboardPage = lazyPage(() => import('@/features/admin/DashboardPage').then((m) => m.AdminDashboardPage))
+const AuditPage = lazyPage(() => import('@/features/admin/AuditPage').then((m) => m.AuditPage))
+const AdminsPage = lazyPage(() => import('@/features/admin/AdminsPage').then((m) => m.AdminsPage))
+const LateFeesPage = lazyPage(() => import('@/features/admin/LateFeesPage').then((m) => m.LateFeesPage))
+const ContactMessagesPage = lazyPage(() => import('@/features/admin/ContactMessagesPage').then((m) => m.ContactMessagesPage))
+const QuoteRequestsPage = lazyPage(() => import('@/features/admin/QuoteRequestsPage').then((m) => m.QuoteRequestsPage))
+const ReportsPage = lazyPage(() => import('@/features/admin/ReportsPage').then((m) => m.ReportsPage))
+const SettingsPage = lazyPage(() => import('@/features/admin/SettingsPage').then((m) => m.SettingsPage))
+const SitesPage = lazyPage(() => import('@/features/admin/SitesPage').then((m) => m.SitesPage))
+const BorclandirmaPage = lazyPage(() => import('@/features/admin/BorclandirmaPage').then((m) => m.BorclandirmaPage))
+const AdminPaymentsPage = lazyPage(() => import('@/features/admin/PaymentsPage').then((m) => m.AdminPaymentsPage))
+const AdminRequestDetailPage = lazyPage(() => import('@/features/admin/RequestDetailPage').then((m) => m.AdminRequestDetailPage))
+const AdminRequestsPage = lazyPage(() => import('@/features/admin/RequestsPage').then((m) => m.AdminRequestsPage))
+const ResidentsPage = lazyPage(() => import('@/features/admin/ResidentsPage').then((m) => m.ResidentsPage))
+const StaffPage = lazyPage(() => import('@/features/admin/StaffPage').then((m) => m.StaffPage))
+const StaffPayrollPage = lazyPage(() => import('@/features/admin/StaffPayrollPage').then((m) => m.StaffPayrollPage))
+const TransferApprovalsPage = lazyPage(() => import('@/features/admin/TransferApprovalsPage').then((m) => m.TransferApprovalsPage))
+const UnitsPage = lazyPage(() => import('@/features/admin/UnitsPage').then((m) => m.UnitsPage))
+const NotificationsPage = lazyPage(() => import('@/features/notifications/NotificationsPage').then((m) => m.NotificationsPage))
+const AnnouncementsPage = lazyPage(() => import('@/features/resident/AnnouncementsPage').then((m) => m.AnnouncementsPage))
+const CheckoutPage = lazyPage(() => import('@/features/resident/CheckoutPage').then((m) => m.CheckoutPage))
+const DebtsPage = lazyPage(() => import('@/features/resident/DebtsPage').then((m) => m.DebtsPage))
+const PanelPage = lazyPage(() => import('@/features/resident/PanelPage').then((m) => m.PanelPage))
+const PaymentResultPage = lazyPage(() => import('@/features/resident/PaymentResultPage').then((m) => m.PaymentResultPage))
+const PaymentsPage = lazyPage(() => import('@/features/resident/PaymentsPage').then((m) => m.PaymentsPage))
+const RequestCreatePage = lazyPage(() => import('@/features/resident/RequestCreatePage').then((m) => m.RequestCreatePage))
+const RequestDetailPage = lazyPage(() => import('@/features/resident/RequestDetailPage').then((m) => m.RequestDetailPage))
+const RequestsPage = lazyPage(() => import('@/features/resident/RequestsPage').then((m) => m.RequestsPage))
+const ThreeDSecurePage = lazyPage(() => import('@/features/resident/ThreeDSecurePage').then((m) => m.ThreeDSecurePage))
+const TransferNoticePage = lazyPage(() => import('@/features/resident/TransferNoticePage').then((m) => m.TransferNoticePage))
+const Contact = lazyPage(() => import('@/features/public/Contact').then((m) => m.Contact))
+const ProfilePage = lazyPage(() => import('@/features/profile/ProfilePage').then((m) => m.ProfilePage))
+const Kvkk = lazyPage(() => import('@/features/public/Kvkk').then((m) => m.Kvkk))
+const Quote = lazyPage(() => import('@/features/public/Quote').then((m) => m.Quote))
+const Cookies = lazyPage(() => import('@/features/public/legal/Cookies').then((m) => m.Cookies))
+const DistanceSales = lazyPage(() => import('@/features/public/legal/DistanceSales').then((m) => m.DistanceSales))
+const Faq = lazyPage(() => import('@/features/public/legal/Faq').then((m) => m.Faq))
+const Kmk = lazyPage(() => import('@/features/public/legal/Kmk').then((m) => m.Kmk))
+const ServiceDetail = lazyPage(() => import('@/features/public/ServiceDetail').then((m) => m.ServiceDetail))
+const Services = lazyPage(() => import('@/features/public/Services').then((m) => m.Services))
 
 /**
  * Route table (plan, section 15, step 8). Kept separate from the router so tests can
@@ -61,19 +68,19 @@ export const routes: RouteObject[] = [
     element: <PublicLayout />,
     children: [
       { path: '/', element: <Home /> },
-      { path: '/hizmetler', element: <Services /> },
-      { path: '/hizmetler/:slug', element: <ServiceDetail /> },
-      { path: '/teklif-al', element: <Quote /> },
-      { path: '/iletisim', element: <Contact /> },
-      { path: '/kvkk', element: <Kvkk /> },
-      { path: '/sss', element: <Faq /> },
-      { path: '/cerez-politikasi', element: <Cookies /> },
-      { path: '/mesafeli-satis', element: <DistanceSales /> },
-      { path: '/kat-mulkiyeti-kanunu', element: <Kmk /> },
+      { path: '/hizmetler', element: page(<Services />) },
+      { path: '/hizmetler/:slug', element: page(<ServiceDetail />) },
+      { path: '/teklif-al', element: page(<Quote />) },
+      { path: '/iletisim', element: page(<Contact />) },
+      { path: '/kvkk', element: page(<Kvkk />) },
+      { path: '/sss', element: page(<Faq />) },
+      { path: '/cerez-politikasi', element: page(<Cookies />) },
+      { path: '/mesafeli-satis', element: page(<DistanceSales />) },
+      { path: '/kat-mulkiyeti-kanunu', element: page(<Kmk />) },
       { path: '/giris', element: <Login /> },
-      { path: '/sifremi-unuttum', element: <ForgotPassword /> },
-      { path: '/sifre-yenile', element: <SetPassword mode="recovery" /> },
-      { path: '/auth/onay', element: <SetPassword mode="invite" /> },
+      { path: '/sifremi-unuttum', element: page(<ForgotPassword />) },
+      { path: '/sifre-yenile', element: page(<SetPassword mode="recovery" />) },
+      { path: '/auth/onay', element: page(<SetPassword mode="invite" />) },
     ],
   },
   {
@@ -83,19 +90,19 @@ export const routes: RouteObject[] = [
       </RequireRole>
     ),
     children: [
-      { path: '/panel', element: <PanelPage /> },
-      { path: '/borclarim', element: <DebtsPage /> },
-      { path: '/odeme', element: <CardPaymentOnly><CheckoutPage /></CardPaymentOnly> },
-      { path: '/odeme/3d', element: <CardPaymentOnly><ThreeDSecurePage /></CardPaymentOnly> },
-      { path: '/odeme/sonuc', element: <CardPaymentOnly><PaymentResultPage /></CardPaymentOnly> },
-      { path: '/odemelerim', element: <PaymentsPage /> },
-      { path: '/havale-bildirimi', element: <TransferNoticePage /> },
-      { path: '/duyurular', element: <AnnouncementsPage /> },
-      { path: '/bildirimler', element: <NotificationsPage /> },
-      { path: '/taleplerim', element: <RequestsPage /> },
-      { path: '/taleplerim/yeni', element: <RequestCreatePage /> },
-      { path: '/taleplerim/:id', element: <RequestDetailPage /> },
-      { path: '/profil', element: <ProfilePage /> },
+      { path: '/panel', element: page(<PanelPage />) },
+      { path: '/borclarim', element: page(<DebtsPage />) },
+      { path: '/odeme', element: page(<CardPaymentOnly><CheckoutPage /></CardPaymentOnly>) },
+      { path: '/odeme/3d', element: page(<CardPaymentOnly><ThreeDSecurePage /></CardPaymentOnly>) },
+      { path: '/odeme/sonuc', element: page(<CardPaymentOnly><PaymentResultPage /></CardPaymentOnly>) },
+      { path: '/odemelerim', element: page(<PaymentsPage />) },
+      { path: '/havale-bildirimi', element: page(<TransferNoticePage />) },
+      { path: '/duyurular', element: page(<AnnouncementsPage />) },
+      { path: '/bildirimler', element: page(<NotificationsPage />) },
+      { path: '/taleplerim', element: page(<RequestsPage />) },
+      { path: '/taleplerim/yeni', element: page(<RequestCreatePage />) },
+      { path: '/taleplerim/:id', element: page(<RequestDetailPage />) },
+      { path: '/profil', element: page(<ProfilePage />) },
     ],
   },
   {
@@ -106,27 +113,27 @@ export const routes: RouteObject[] = [
       </RequireRole>
     ),
     children: [
-      { index: true, element: <AdminDashboardPage /> },
-      { path: 'siteler', element: <SitesPage /> },
-      { path: 'daireler', element: <UnitsPage /> },
-      { path: 'sakinler', element: <ResidentsPage /> },
-      { path: 'yoneticiler', element: <AdminsPage /> },
-      { path: 'staff', element: <StaffPage /> },
-      { path: 'staff/:staffId/payroll', element: <StaffPayrollPage /> },
-      { path: 'gecikme-tazminati', element: <LateFeesPage /> },
-      { path: 'borclandirma', element: <BorclandirmaPage /> },
-      { path: 'tahsilatlar', element: <AdminPaymentsPage /> },
-      { path: 'havale-onaylari', element: <TransferApprovalsPage /> },
-      { path: 'duyurular', element: <AdminAnnouncementsPage /> },
-      { path: 'bildirimler', element: <NotificationsPage /> },
-      { path: 'talepler', element: <AdminRequestsPage /> },
-      { path: 'talepler/:id', element: <AdminRequestDetailPage /> },
-      { path: 'teklif-talepleri', element: <QuoteRequestsPage /> },
-      { path: 'mesajlar', element: <ContactMessagesPage /> },
-      { path: 'raporlar', element: <ReportsPage /> },
-      { path: 'islem-gecmisi', element: <AuditPage /> },
-      { path: 'ayarlar', element: <SettingsPage /> },
-      { path: 'profil', element: <ProfilePage /> },
+      { index: true, element: page(<AdminDashboardPage />) },
+      { path: 'siteler', element: page(<SitesPage />) },
+      { path: 'daireler', element: page(<UnitsPage />) },
+      { path: 'sakinler', element: page(<ResidentsPage />) },
+      { path: 'yoneticiler', element: page(<AdminsPage />) },
+      { path: 'staff', element: page(<StaffPage />) },
+      { path: 'staff/:staffId/payroll', element: page(<StaffPayrollPage />) },
+      { path: 'gecikme-tazminati', element: page(<LateFeesPage />) },
+      { path: 'borclandirma', element: page(<BorclandirmaPage />) },
+      { path: 'tahsilatlar', element: page(<AdminPaymentsPage />) },
+      { path: 'havale-onaylari', element: page(<TransferApprovalsPage />) },
+      { path: 'duyurular', element: page(<AdminAnnouncementsPage />) },
+      { path: 'bildirimler', element: page(<NotificationsPage />) },
+      { path: 'talepler', element: page(<AdminRequestsPage />) },
+      { path: 'talepler/:id', element: page(<AdminRequestDetailPage />) },
+      { path: 'teklif-talepleri', element: page(<QuoteRequestsPage />) },
+      { path: 'mesajlar', element: page(<ContactMessagesPage />) },
+      { path: 'raporlar', element: page(<ReportsPage />) },
+      { path: 'islem-gecmisi', element: page(<AuditPage />) },
+      { path: 'ayarlar', element: page(<SettingsPage />) },
+      { path: 'profil', element: page(<ProfilePage />) },
     ],
   },
   { path: '*', element: <NotFound /> },

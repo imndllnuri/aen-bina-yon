@@ -56,14 +56,15 @@ describe('routes', () => {
     ['/mesafeli-satis', 'Mesafeli Satış Sözleşmesi'],
     ['/kat-mulkiyeti-kanunu', 'Kat Mülkiyeti Kanunu (KMK) hakkında kısa bilgi'],
     ['/hizmetler/aidat-ve-tahsilat', 'Aidat ve Tahsilat'],
-  ])('renders the public page %s', (path, heading) => {
+  ])('renders the public page %s', async (path, heading) => {
     renderAt(path)
-    expect(screen.getByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
+    // pages other than the home page load on demand (their own file)
+    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
   })
 
-  it('shows the 404 page for a service address that does not exist', () => {
+  it('shows the 404 page for a service address that does not exist', async () => {
     renderAt('/hizmetler/yok-boyle-bir-hizmet')
-    expect(screen.getByRole('heading', { name: 'Sayfa bulunamadı' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Sayfa bulunamadı' })).toBeInTheDocument()
   })
 
   it('sends a logged-out visitor from the admin panel to the login page', async () => {

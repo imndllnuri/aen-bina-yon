@@ -50,16 +50,18 @@ beforeEach(() => {
 })
 
 describe('card payment switched off: public pages', () => {
-  it.each(['/', '/hizmetler', '/hizmetler/aidat-ve-tahsilat', '/sss'])('does not offer or mention card payment on %s', (path) => {
+  it.each(['/', '/hizmetler', '/hizmetler/aidat-ve-tahsilat', '/sss'])('does not offer or mention card payment on %s', async (path) => {
     open(path, anonymousState)
+    await screen.findByRole('heading', { level: 1 }) // the page file has arrived (pages load on demand)
     const text = document.body.textContent ?? ''
     expect(text).toMatch(/[Hh]avale/)
     expect(text).not.toMatch(/kartla|online ödeme|çevrimiçi ödeme|aidat öde/i)
     expect(document.querySelector('a[href="/odeme"]')).toBeNull()
   })
 
-  it('names bank transfer as the only way to pay in the distance sales text', () => {
+  it('names bank transfer as the only way to pay in the distance sales text', async () => {
     open('/mesafeli-satis', anonymousState)
+    await screen.findByRole('heading', { level: 1 })
     expect(document.body.textContent).toContain('Ödeme havale / EFT ile yapılır.')
     expect(document.body.textContent).not.toContain('kredi veya banka kartı')
   })
