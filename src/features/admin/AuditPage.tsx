@@ -37,17 +37,17 @@ function DetailDialog({ row, onOpenChange }: { row: AuditRow; onOpenChange: (ope
               <caption className="sr-only">Kaydın ayrıntısı</caption>
               <thead className="bg-muted/50 text-left">
                 <tr>
-                  <th scope="col" className="px-3 py-2 font-medium">Alan</th>
-                  {row.action === 'update' && <th scope="col" className="px-3 py-2 font-medium">Önce</th>}
-                  <th scope="col" className="px-3 py-2 font-medium">{row.action === 'update' ? 'Sonra' : 'Değer'}</th>
+                  <th scope="col" className="px-3 py-1.5 font-medium">Alan</th>
+                  {row.action === 'update' && <th scope="col" className="px-3 py-1.5 font-medium">Önce</th>}
+                  <th scope="col" className="px-3 py-1.5 font-medium">{row.action === 'update' ? 'Sonra' : 'Değer'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {entries.map(([key, before, after]) => (
                   <tr key={key}>
-                    <th scope="row" className="px-3 py-2 text-left font-medium">{fieldLabel(key)}</th>
-                    {row.action === 'update' && <td className="px-3 py-2 break-words text-muted-foreground">{formatValue(key, before)}</td>}
-                    <td className="px-3 py-2 break-words">{formatValue(key, after)}</td>
+                    <th scope="row" className="px-3 py-1.5 text-left font-medium">{fieldLabel(key)}</th>
+                    {row.action === 'update' && <td className="px-3 py-1.5 break-words text-muted-foreground">{formatValue(key, before)}</td>}
+                    <td className="px-3 py-1.5 break-words">{formatValue(key, after)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -146,26 +146,26 @@ function AuditContent({ site }: { site: AdminSite }) {
               <caption className="sr-only">İşlem geçmişi</caption>
               <thead className="bg-muted/50 text-left">
                 <tr>
-                  <th scope="col" className="px-3 py-2 font-medium">Zaman</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Kim</th>
-                  <th scope="col" className="px-3 py-2 font-medium">İşlem</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Ne</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium"><span className="sr-only">Ayrıntı</span></th>
+                  <th scope="col" className="px-3 py-1.5 font-medium">Zaman</th>
+                  <th scope="col" className="px-3 py-1.5 font-medium">Kim</th>
+                  <th scope="col" className="px-3 py-1.5 font-medium">İşlem</th>
+                  <th scope="col" className="px-3 py-1.5 font-medium">Ne</th>
+                  <th scope="col" className="px-3 py-1.5 text-right font-medium"><span className="sr-only">Ayrıntı</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {log.data.rows.map((row) => (
                   <tr key={row.id}>
-                    <td className="whitespace-nowrap px-3 py-2">{formatDateTime(row.at)}</td>
-                    <td className="px-3 py-2">{row.actorName ?? (row.actorId ? 'Bilinmeyen kişi' : 'Sistem')}</td>
-                    <td className="px-3 py-2">
+                    <td className="whitespace-nowrap px-3 py-1.5">{formatDateTime(row.at)}</td>
+                    <td className="px-3 py-1.5">{row.actorName ?? (row.actorId ? 'Bilinmeyen kişi' : 'Sistem')}</td>
+                    <td className="px-3 py-1.5">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Badge variant={ACTION_VARIANT[row.action]}>{ACTION_LABEL[row.action]}</Badge>
                         <span>{TABLE_LABEL[row.table] ?? row.table}</span>
                       </div>
                     </td>
-                    <td className="max-w-md px-3 py-2 break-words text-muted-foreground">{summarize(row) || '—'}</td>
-                    <td className="px-3 py-2 text-right">
+                    <td className="max-w-md px-3 py-1.5 break-words text-muted-foreground">{summarize(row) || '—'}</td>
+                    <td className="px-3 py-1.5 text-right">
                       <Button variant="ghost" size="sm" onClick={() => setOpen(row)} aria-label={`${headline(row)}, ${formatDateTime(row.at)}: ayrıntıyı aç`}>
                         Ayrıntı
                       </Button>

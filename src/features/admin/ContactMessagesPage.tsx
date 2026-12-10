@@ -116,9 +116,9 @@ export function ContactMessagesPage() {
         </p>
       )}
       {list.length > 0 && (
-        <ul className="space-y-3" aria-label="İletişim mesajları">
+        <ul className="space-y-2" aria-label="İletişim mesajları">
           {list.map((m) => (
-            <li key={m.id} className="space-y-2 rounded-lg border bg-card p-4">
+            <li key={m.id} className="space-y-1 rounded-lg border bg-card p-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="font-medium">{m.name}</p>

@@ -118,9 +118,9 @@ export function QuoteRequestsPage() {
         </p>
       )}
       {list.length > 0 && (
-        <ul className="space-y-3" aria-label="Teklif talepleri">
+        <ul className="space-y-2" aria-label="Teklif talepleri">
           {list.map((q) => (
-            <li key={q.id} className="space-y-2 rounded-lg border bg-card p-4">
+            <li key={q.id} className="space-y-1 rounded-lg border bg-card p-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="font-medium">{q.name}</p>

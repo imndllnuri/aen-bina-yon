@@ -1059,12 +1059,12 @@ isOneToOne: false
             }[]
                            },
 "report_collections":
-{ Args: { "p_from": string,"p_limit": number,"p_site": string,"p_to": string }; Returns: {
-              "amount": number,"fee": number,"method": string,"paid_at": string,"payer_name": string,"payment_id": string,"receipt_no": string,"unit_label": string
+{ Args: { "p_from": string,"p_limit": number,"p_site": string,"p_to": string,"p_units"?: (string)[] }; Returns: {
+              "amount": number,"block_name": string,"door_no": string,"fee": number,"method": string,"paid_at": string,"payer_name": string,"payment_id": string,"receipt_no": string,"unit_id": string,"unit_label": string
             }[]
                            },
 "report_collections_summary":
-{ Args: { "p_from": string,"p_site": string,"p_to": string }; Returns: {
+{ Args: { "p_from": string,"p_site": string,"p_to": string,"p_units"?: (string)[] }; Returns: {
               "amount": number,"fee": number,"method": string,"payment_count": number
             }[]
                            },
@@ -1074,7 +1074,7 @@ isOneToOne: false
             }[]
                            },
 "report_monthly":
-{ Args: { "p_from": string,"p_site": string,"p_to": string }; Returns: {
+{ Args: { "p_from": string,"p_site": string,"p_to": string,"p_units"?: (string)[] }; Returns: {
               "accrued": number,"collected": number,"collected_for_month": number,"month": string,"rate_pct": number
             }[]
                            },

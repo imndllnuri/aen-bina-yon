@@ -78,7 +78,7 @@ describe('debtsSheet', () => {
 })
 
 describe('collectionsSheet', () => {
-  const row = (over: Partial<CollectionRow> = {}): CollectionRow => ({ paymentId: 'p1', paidAt: '2026-11-23T11:05:00Z', receiptNo: 'MKB-2026-000001', unitLabel: 'A Blok · 1', payerName: 'Mehmet', method: 'cash', amountKurus: 2400, feeKurus: 0, ...over })
+  const row = (over: Partial<CollectionRow> = {}): CollectionRow => ({ paymentId: 'p1', paidAt: '2026-11-23T11:05:00Z', receiptNo: 'MKB-2026-000001', unitId: 'u1', blockName: 'A Blok', doorNo: '1', unitLabel: 'A Blok · 1', payerName: 'Mehmet', method: 'cash', amountKurus: 2400, feeKurus: 0, ...over })
   it('shows the Istanbul time, the method in words, and totals', () => {
     const sheet = collectionsSheet([row(), row({ paymentId: 'p2', method: 'card', amountKurus: 10050, feeKurus: 251 })])
     expect(sheet.rows[0]?.[0]).toEqual({ t: 'datetime', v: '2026-11-23T14:05' })

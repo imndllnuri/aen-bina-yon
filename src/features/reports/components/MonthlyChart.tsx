@@ -38,17 +38,17 @@ export function MonthlyChart({ rows }: { rows: MonthRow[] }) {
             <caption className="sr-only">Aylara göre tahakkuk ve tahsilat</caption>
             <thead className="bg-muted/50 text-left">
               <tr>
-                <th scope="col" className="px-3 py-2 font-medium">Ay</th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">Tahakkuk</th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">Tahsil edilen</th>
+                <th scope="col" className="px-3 py-1.5 font-medium">Ay</th>
+                <th scope="col" className="px-3 py-1.5 text-right font-medium">Tahakkuk</th>
+                <th scope="col" className="px-3 py-1.5 text-right font-medium">Tahsil edilen</th>
               </tr>
             </thead>
             <tbody className="divide-y">
               {rows.map((r) => (
                 <tr key={r.month}>
-                  <th scope="row" className="px-3 py-2 text-left font-normal">{monthLabel(r.month)}</th>
-                  <td className="px-3 py-2 text-right tabular-nums">{formatKurus(r.accruedKurus)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{formatKurus(r.collectedKurus)}</td>
+                  <th scope="row" className="px-3 py-1.5 text-left font-normal">{monthLabel(r.month)}</th>
+                  <td className="px-3 py-1.5 text-right tabular-nums">{formatKurus(r.accruedKurus)}</td>
+                  <td className="px-3 py-1.5 text-right tabular-nums">{formatKurus(r.collectedKurus)}</td>
                 </tr>
               ))}
             </tbody>

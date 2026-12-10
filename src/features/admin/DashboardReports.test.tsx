@@ -7,7 +7,7 @@ import { renderRoutes, signedInState } from '@/test/render'
 import { AdminDashboardPage } from './DashboardPage'
 import { ReportsPage } from './ReportsPage'
 
-const api = vi.hoisted(() => ({ fetchAdminSites: vi.fn() }))
+const api = vi.hoisted(() => ({ fetchAdminSites: vi.fn(), fetchBlocks: vi.fn(), fetchUnits: vi.fn() }))
 vi.mock('./api', async (importOriginal) => ({ ...(await importOriginal<typeof import('./api')>()), ...api }))
 const reports = vi.hoisted(() => ({
   fetchKpis: vi.fn(), fetchMonthly: vi.fn(), fetchDebts: vi.fn(), fetchCollections: vi.fn(), fetchCollectionsSummary: vi.fn(), fetchResidentReport: vi.fn(), fetchAttendance: vi.fn(),
@@ -20,7 +20,7 @@ const plain = (s: string | null) => (s ?? '').replace(/\u00a0/g, ' ')
 const kpis: Kpis = { month: '2026-11-01', accruedKurus: 24200, collectedKurus: 2900, collectedForMonthKurus: 1500, ratePct: 6.2, receivableKurus: 33000, overdueUnits: 1, overdueKurus: 10300, pendingNotices: 3, openRequests: 2 }
 const month = (m: string, accrued: number, collected: number): MonthRow => ({ month: m, accruedKurus: accrued, collectedKurus: collected, collectedForMonthKurus: 0, ratePct: null })
 const debt = (over: Partial<DebtRow> = {}): DebtRow => ({ unitId: 'u1', blockName: 'A Blok', doorNo: '1', unitLabel: 'A Blok · 1', owners: 'Mehmet Malik', phone: '0532', balanceKurus: 32300, notDueKurus: 22000, d1to30Kurus: 300, d31to60Kurus: 1200, d61to90Kurus: 4800, over90Kurus: 4000, ...over })
-const pay = (over: Partial<CollectionRow> = {}): CollectionRow => ({ paymentId: 'p1', paidAt: '2026-11-23T11:05:00Z', receiptNo: 'MKB-2026-000001', unitLabel: 'A Blok · 1', payerName: 'Mehmet', method: 'cash', amountKurus: 2400, feeKurus: 0, ...over })
+const pay = (over: Partial<CollectionRow> = {}): CollectionRow => ({ paymentId: 'p1', paidAt: '2026-11-23T11:05:00Z', receiptNo: 'MKB-2026-000001', unitId: 'u1', blockName: 'A Blok', doorNo: '1', unitLabel: 'A Blok · 1', payerName: 'Mehmet', method: 'cash', amountKurus: 2400, feeKurus: 0, ...over })
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -32,6 +32,15 @@ beforeEach(() => {
     /* ignore */
   }
   api.fetchAdminSites.mockResolvedValue([{ id: 's1', name: 'Demo Sitesi', companyId: 'c1' }])
+  api.fetchBlocks.mockResolvedValue([{ id: 'bA', name: 'A Blok' }, { id: 'bB', name: 'B Blok' }])
+  api.fetchUnits.mockResolvedValue([
+    { id: 'u1', blockId: 'bA', doorNo: '1', floor: 1, type: 'konut', grossM2: null, landShare: null, status: 'occupied', residencies: [] },
+    { id: 'u2', blockId: 'bA', doorNo: '2', floor: 1, type: 'konut', grossM2: null, landShare: null, status: 'occupied', residencies: [] },
+    {
+      id: 'u3', blockId: 'bB', doorNo: '7', floor: 2, type: 'konut', grossM2: null, landShare: null, status: 'occupied',
+      residencies: [{ id: 'r9', relation: 'owner', startDate: '2020-01-01', endDate: null, profileId: 'p9', fullName: 'Zeynep Kaya', email: null }],
+    },
+  ])
   reports.fetchKpis.mockResolvedValue(kpis)
   reports.fetchMonthly.mockResolvedValue([month('2026-10-01', 300, 1000), month('2026-11-01', 24200, 2900)])
   reports.fetchDebts.mockResolvedValue([debt()])
@@ -131,9 +140,9 @@ describe('Genel Bakış (dashboard)', () => {
     open()
     await screen.findByLabelText('Özet rakamlar')
     await waitFor(() => expect(reports.fetchMonthly).toHaveBeenCalled())
-    expect(reports.fetchMonthly).toHaveBeenCalledWith('s1', '2025-12-01', '2026-11-01')
+    expect(reports.fetchMonthly).toHaveBeenCalledWith('s1', '2025-12-01', '2026-11-01', null)
     expect(reports.fetchDebts).toHaveBeenCalledWith('s1', 10)
-    expect(reports.fetchCollections).toHaveBeenCalledWith('s1', '2025-11-24', '2026-11-24', 10)
+    expect(reports.fetchCollections).toHaveBeenCalledWith('s1', '2025-11-24', '2026-11-24', 10, null)
   })
   it('lists the biggest debts and the latest payments', async () => {
     open()
@@ -246,11 +255,72 @@ describe('Raporlar', () => {
     expect(screen.getByRole('button', { name: /Excel’e aktar/ })).toBeDisabled()
   })
 
+  describe('chosen blocks and flats', () => {
+    const debts = [debt(), debt({ unitId: 'u2', doorNo: '2', unitLabel: 'A Blok · 2', owners: 'Ayşe' }), debt({ unitId: 'u3', blockName: 'B Blok', doorNo: '7', unitLabel: 'B Blok · 7', owners: 'Zeynep Kaya' })]
+
+    it('starts with the whole site; a block shows only its units, with a total of them', async () => {
+      reports.fetchDebts.mockResolvedValue(debts)
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      open()
+      const table = await screen.findByRole('table', { name: 'Borç Listesi (yaşlandırma)' })
+      expect(within(table).getAllByRole('row')).toHaveLength(5) // head + 3 + total
+      expect(screen.getByRole('button', { name: 'Whole site' })).toHaveAttribute('aria-pressed', 'true')
+      await user.click(screen.getByRole('button', { name: 'B Blok' }))
+      const rows = within(screen.getByRole('table', { name: 'Borç Listesi (yaşlandırma)' })).getAllByRole('row')
+      expect(rows).toHaveLength(3)
+      expect(plain(rows[1]?.textContent)).toContain('B Blok · 7')
+      expect(plain(rows[2]?.textContent)).toContain('Toplam (1 daire)')
+      expect(screen.getByText(/Showing/).textContent).toBe('Showing 1 unit: B Blok')
+    })
+
+    it('adds a single flat by searching a resident name, and removes it again', async () => {
+      reports.fetchDebts.mockResolvedValue(debts)
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      open()
+      await screen.findByRole('table', { name: 'Borç Listesi (yaşlandırma)' })
+      await user.type(screen.getByRole('searchbox', { name: 'Add a flat' }), 'zeynep')
+      await user.click(within(screen.getByRole('listbox', { name: 'Flats found' })).getByRole('button', { name: /B Blok · 7/ }))
+      expect(within(screen.getByRole('list', { name: 'Chosen flats' })).getByText('B Blok · 7')).toBeInTheDocument()
+      expect(within(screen.getByRole('table', { name: 'Borç Listesi (yaşlandırma)' })).getAllByRole('row')).toHaveLength(3)
+      await user.click(screen.getByRole('button', { name: 'Remove B Blok · 7' }))
+      expect(within(screen.getByRole('table', { name: 'Borç Listesi (yaşlandırma)' })).getAllByRole('row')).toHaveLength(5)
+    })
+
+    it('asks the database for the chosen units in the payment and monthly reports, and keeps the choice between reports', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      open()
+      await screen.findByRole('table', { name: 'Borç Listesi (yaşlandırma)' })
+      await user.click(screen.getByRole('button', { name: 'A Blok' }))
+      await user.click(screen.getByRole('tab', { name: 'Tahsilat' }))
+      await screen.findByRole('table', { name: 'Tahsilat Raporu' })
+      await waitFor(() => expect(reports.fetchCollections).toHaveBeenLastCalledWith('s1', '2026-10-26', '2026-11-24', null, ['u1', 'u2']))
+      expect(reports.fetchCollectionsSummary).toHaveBeenLastCalledWith('s1', '2026-10-26', '2026-11-24', ['u1', 'u2'])
+      expect(screen.getByRole('button', { name: 'A Blok' })).toHaveAttribute('aria-pressed', 'true')
+      await user.click(screen.getByRole('tab', { name: /Aylık/ }))
+      await waitFor(() => expect(reports.fetchMonthly).toHaveBeenLastCalledWith('s1', expect.any(String), expect.any(String), ['u1', 'u2']))
+      await user.click(screen.getByRole('button', { name: 'Whole site' }))
+      await waitFor(() => expect(reports.fetchMonthly).toHaveBeenLastCalledWith('s1', expect.any(String), expect.any(String), null))
+    })
+
+    it('the hazirun total adds up only the chosen units', async () => {
+      const att = (over: Partial<AttendanceRow>): AttendanceRow =>
+        ({ unitId: 'u1', blockName: 'A Blok', doorNo: '1', owners: 'Mehmet', landShare: 100, sharePct: 25, unitCount: 4, totalLandShare: 400, ...over }) as AttendanceRow
+      reports.fetchAttendance.mockResolvedValue([att({}), att({ unitId: 'u2', doorNo: '2' }), att({ unitId: 'u3', blockName: 'B Blok', doorNo: '7' })])
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      open('/yonetim/raporlar?r=hazirun')
+      await screen.findByRole('table', { name: 'Hazirun Cetveli' })
+      await user.click(screen.getByRole('button', { name: 'A Blok' }))
+      const rows = within(screen.getByRole('table', { name: 'Hazirun Cetveli' })).getAllByRole('row')
+      expect(plain(rows[rows.length - 1]?.textContent)).toContain('TOPLAM (seçilen)2 bağımsız bölüm')
+      expect(plain(rows[rows.length - 1]?.textContent)).toContain('50')
+    })
+  })
+
   describe('Tahsilat', () => {
     it('asks for the last 30 days, shows the rows, a total and the summary by method', async () => {
       open('/yonetim/raporlar?r=tahsilat')
       const table = await screen.findByRole('table', { name: 'Tahsilat Raporu' })
-      expect(reports.fetchCollections).toHaveBeenCalledWith('s1', '2026-10-26', '2026-11-24', null)
+      expect(reports.fetchCollections).toHaveBeenCalledWith('s1', '2026-10-26', '2026-11-24', null, null) // null units = the whole site
       expect(plain(within(table).getAllByRole('row')[1]?.textContent)).toBe('23.11.2026 14:05MKB-2026-000001A Blok · 1MehmetNakit₺24,00₺0,00')
       const summary = await screen.findByLabelText('Yönteme göre toplam')
       expect(plain(summary.textContent)).toContain('Nakit (1 ödeme)₺24,00')
@@ -275,7 +345,7 @@ describe('Raporlar', () => {
       fireEvent.change(screen.getByLabelText('Başlangıç'), { target: { value: '2026-11-30' } })
       expect(await screen.findByText(/Başlangıç tarihi bitişten önce olmalı/)).toBeInTheDocument()
       // the page still asks for "today to today" in the background: wait for that answer, then the box must still be hidden
-      await waitFor(() => expect(reports.fetchCollectionsSummary).toHaveBeenCalledWith('s1', '2026-11-24', '2026-11-24'))
+      await waitFor(() => expect(reports.fetchCollectionsSummary).toHaveBeenCalledWith('s1', '2026-11-24', '2026-11-24', null))
       await new Promise((resolve) => setTimeout(resolve, 30))
       expect(screen.queryByLabelText('Yönteme göre toplam')).not.toBeInTheDocument()
     })
@@ -294,7 +364,7 @@ describe('Raporlar', () => {
     it('asks for the last 12 months and shows the months by name, with a total row and no total of the rate', async () => {
       open('/yonetim/raporlar?r=aylik')
       const table = await screen.findByRole('table', { name: 'Aylık Tahakkuk – Tahsilat Raporu' })
-      expect(reports.fetchMonthly).toHaveBeenCalledWith('s1', '2025-12-01', '2026-11-01')
+      expect(reports.fetchMonthly).toHaveBeenCalledWith('s1', '2025-12-01', '2026-11-01', null)
       const rows = within(table).getAllByRole('row')
       expect(plain(rows[1]?.textContent)).toContain('Ekim 2026')
       expect(plain(rows[3]?.textContent)).toBe('Toplam₺245,00₺39,00₺0,00—')
@@ -303,7 +373,7 @@ describe('Raporlar', () => {
       open('/yonetim/raporlar?r=aylik')
       await screen.findByRole('table', { name: 'Aylık Tahakkuk – Tahsilat Raporu' })
       fireEvent.change(screen.getByLabelText('İlk ay'), { target: { value: '2021-12' } }) // to 2026-11: 60 months in all
-      await waitFor(() => expect(reports.fetchMonthly).toHaveBeenCalledWith('s1', '2021-12-01', '2026-11-01'))
+      await waitFor(() => expect(reports.fetchMonthly).toHaveBeenCalledWith('s1', '2021-12-01', '2026-11-01', null))
       expect(screen.queryByText(/en fazla 60 ay seçebilirsiniz/)).not.toBeInTheDocument()
       fireEvent.change(screen.getByLabelText('İlk ay'), { target: { value: '2021-11' } }) // 61 months
       expect(await screen.findByText(/en fazla 60 ay seçebilirsiniz/)).toBeInTheDocument()

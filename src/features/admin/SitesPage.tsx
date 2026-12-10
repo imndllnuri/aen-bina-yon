@@ -76,9 +76,9 @@ export function SitesPage() {
 
       {sites.length > 0 && (
         <>
-          <ul className="grid gap-3 sm:grid-cols-2" aria-label="Siteler">
+          <ul className="grid gap-2 sm:grid-cols-2" aria-label="Siteler">
             {sites.map((s) => (
-              <li key={s.id} className="space-y-2 rounded-lg border bg-card p-4">
+              <li key={s.id} className="space-y-1 rounded-lg border bg-card p-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-medium break-words">{s.name}</p>

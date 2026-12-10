@@ -15,7 +15,10 @@ import { shiftDate } from '@/features/transfers/lib/lines'
 import { currentMonthIstanbul, formatDate, monthLabel, todayIstanbul } from '@/lib/format'
 import { formatKurus } from '@/lib/money'
 import type { AdminSite } from './api'
+import { ReportUnitPicker } from './components/ReportUnitPicker'
 import { SiteGate } from './components/SiteGate'
+import { chosenUnitIds, choiceText, WHOLE_SITE, type UnitChoiceState } from './lib/report-units'
+import { useBlocks, useUnits } from './queries'
 
 /** Title, buttons (Excel, print), the filters, and the table. On paper only the title block and the table are printed. */
 function ReportFrame({
@@ -27,6 +30,7 @@ function ReportFrame({
   state,
   emptyText,
   periodText,
+  scopeText,
 }: {
   id: ReportId
   site: AdminSite
@@ -36,6 +40,8 @@ function ReportFrame({
   state: { isPending: boolean; isError: boolean; error: unknown; refetch: () => void }
   emptyText: string
   periodText?: string
+  /** The chosen blocks / flats, printed under the title ("" = the whole site). */
+  scopeText?: string
 }) {
   const today = todayIstanbul()
   return (
@@ -46,6 +52,7 @@ function ReportFrame({
         <p className="text-sm">
           {site.name} · Düzenlenme tarihi: {formatDate(today)}
           {periodText ? ` · ${periodText}` : ''}
+          {scopeText ? ` · ${scopeText}` : ''}
         </p>
       </div>
 
@@ -69,11 +76,19 @@ function ReportFrame({
   )
 }
 
-function DebtsReport({ site }: { site: AdminSite }) {
+/** The chosen units of a report (null = the whole site) and their text for the printed title. */
+interface Scope {
+  units: string[] | null
+  text: string
+}
+const keep = <T extends { unitId: string }>(rows: T[], units: string[] | null) => (units ? rows.filter((r) => units.includes(r.unitId)) : rows)
+
+function DebtsReport({ site, scope }: { site: AdminSite; scope: Scope }) {
   const query = useDebts(site.id, null)
-  const sheet = useMemo(() => (query.data ? debtsSheet(query.data) : null), [query.data])
+  const sheet = useMemo(() => (query.data ? debtsSheet(keep(query.data, scope.units)) : null), [query.data, scope.units])
   return (
     <ReportFrame
+      scopeText={scope.text}
       id="borclar"
       site={site}
       sheet={sheet}
@@ -84,7 +99,7 @@ function DebtsReport({ site }: { site: AdminSite }) {
   )
 }
 
-function CollectionsReport({ site }: { site: AdminSite }) {
+function CollectionsReport({ site, scope }: { site: AdminSite; scope: Scope }) {
   const today = todayIstanbul()
   const [from, setFrom] = useState(shiftDate(today, -29))
   const [to, setTo] = useState(today)
@@ -92,12 +107,13 @@ function CollectionsReport({ site }: { site: AdminSite }) {
   // an invalid range is not sent: the page says why instead of asking the database a question it will refuse
   const safeFrom = valid ? from : today
   const safeTo = valid ? to : today
-  const query = useCollections(site.id, safeFrom, safeTo, null)
-  const summary = useCollectionsSummary(site.id, safeFrom, safeTo)
+  const query = useCollections(site.id, safeFrom, safeTo, null, scope.units)
+  const summary = useCollectionsSummary(site.id, safeFrom, safeTo, scope.units)
   const sheet = useMemo(() => (valid && query.data ? collectionsSheet(query.data) : null), [valid, query.data])
   return (
     <ReportFrame
       id="tahsilat"
+      scopeText={scope.text}
       site={site}
       sheet={sheet}
       state={valid ? query : { ...query, isPending: false, isError: false }}
@@ -148,13 +164,13 @@ function CollectionsReport({ site }: { site: AdminSite }) {
   )
 }
 
-function MonthlyReport({ site }: { site: AdminSite }) {
+function MonthlyReport({ site, scope }: { site: AdminSite; scope: Scope }) {
   const thisMonth = currentMonthIstanbul()
   const [from, setFrom] = useState(addMonths(thisMonth, -11))
   const [to, setTo] = useState(thisMonth)
   const span = monthsBetween(from, to)
   const valid = span >= 0 && span < MAX_MONTHS
-  const query = useMonthly(site.id, valid ? from : thisMonth, valid ? to : thisMonth)
+  const query = useMonthly(site.id, valid ? from : thisMonth, valid ? to : thisMonth, scope.units)
   const sheet = useMemo(() => (valid && query.data ? monthlySheet(query.data) : null), [valid, query.data])
   const set = (setter: (value: string) => void) => (event: { target: { value: string } }) => {
     const date = monthInputToDate(event.target.value)
@@ -163,6 +179,7 @@ function MonthlyReport({ site }: { site: AdminSite }) {
   return (
     <ReportFrame
       id="aylik"
+      scopeText={scope.text}
       site={site}
       sheet={sheet}
       state={valid ? query : { ...query, isPending: false, isError: false }}
@@ -200,11 +217,12 @@ function MonthlyReport({ site }: { site: AdminSite }) {
   )
 }
 
-function ResidentsReport({ site }: { site: AdminSite }) {
+function ResidentsReport({ site, scope }: { site: AdminSite; scope: Scope }) {
   const query = useResidentReport(site.id)
-  const sheet = useMemo(() => (query.data ? residentsSheet(query.data) : null), [query.data])
+  const sheet = useMemo(() => (query.data ? residentsSheet(keep(query.data, scope.units)) : null), [query.data, scope.units])
   return (
     <ReportFrame
+      scopeText={scope.text}
       id="sakinler"
       site={site}
       sheet={sheet}
@@ -215,11 +233,12 @@ function ResidentsReport({ site }: { site: AdminSite }) {
   )
 }
 
-function AttendanceReport({ site }: { site: AdminSite }) {
+function AttendanceReport({ site, scope }: { site: AdminSite; scope: Scope }) {
   const query = useAttendance(site.id)
-  const sheet = useMemo(() => (query.data ? attendanceSheet(query.data) : null), [query.data])
+  const sheet = useMemo(() => (query.data ? attendanceSheet(keep(query.data, scope.units), scope.units !== null) : null), [query.data, scope.units])
   return (
     <ReportFrame
+      scopeText={scope.text}
       id="hazirun"
       site={site}
       sheet={sheet}
@@ -232,6 +251,14 @@ function AttendanceReport({ site }: { site: AdminSite }) {
 
 function ReportsContent({ site }: { site: AdminSite }) {
   const [params, setParams] = useSearchParams()
+  const blocks = useBlocks(site.id)
+  const units = useUnits(site.id)
+  // The chosen blocks / flats stay the same when another report is opened.
+  const [choice, setChoice] = useState<UnitChoiceState>(WHOLE_SITE)
+  const scope: Scope = useMemo(() => {
+    const ids = chosenUnitIds(choice, units.data ?? [])
+    return { units: ids, text: ids ? choiceText(choice, blocks.data ?? [], units.data ?? []) : '' }
+  }, [choice, blocks.data, units.data])
   const asked = params.get('r')
   const current: ReportId = REPORTS.some((r) => r.id === asked) ? (asked as ReportId) : 'borclar'
   const hint = REPORTS.find((r) => r.id === current)?.hint
@@ -248,12 +275,18 @@ function ReportsContent({ site }: { site: AdminSite }) {
         </TabsList>
       </Tabs>
       {hint && <p className="text-sm text-muted-foreground print:hidden">{hint}</p>}
+      {blocks.data && units.data && <ReportUnitPicker blocks={blocks.data} units={units.data} value={choice} onChange={setChoice} />}
+      {scope.units && (
+        <p role="status" className="text-sm print:hidden">
+          Showing <span className="font-medium">{scope.units.length}</span> unit{scope.units.length === 1 ? '' : 's'}: {scope.text}
+        </p>
+      )}
       {/* key: another report starts with its own filters */}
-      {current === 'borclar' && <DebtsReport key="borclar" site={site} />}
-      {current === 'tahsilat' && <CollectionsReport key="tahsilat" site={site} />}
-      {current === 'aylik' && <MonthlyReport key="aylik" site={site} />}
-      {current === 'sakinler' && <ResidentsReport key="sakinler" site={site} />}
-      {current === 'hazirun' && <AttendanceReport key="hazirun" site={site} />}
+      {current === 'borclar' && <DebtsReport key="borclar" site={site} scope={scope} />}
+      {current === 'tahsilat' && <CollectionsReport key="tahsilat" site={site} scope={scope} />}
+      {current === 'aylik' && <MonthlyReport key="aylik" site={site} scope={scope} />}
+      {current === 'sakinler' && <ResidentsReport key="sakinler" site={site} scope={scope} />}
+      {current === 'hazirun' && <AttendanceReport key="hazirun" site={site} scope={scope} />}
     </div>
   )
 }

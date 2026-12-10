@@ -111,7 +111,7 @@ export function AllocationPicker({
                 {result.lines
                   .filter((line) => line.applyKurus > 0)
                   .map((line) => (
-                    <li key={line.chargeId} className="flex items-center justify-between gap-3 px-3 py-2">
+                    <li key={line.chargeId} className="flex items-center justify-between gap-3 px-3 py-1.5">
                       <span>
                         {lineLabel(line)}
                         {line.applyKurus < line.remainingKurus && <span className="ml-2 text-xs text-muted-foreground">(kısmi: {formatKurus(line.remainingKurus - line.applyKurus)} kalır)</span>}

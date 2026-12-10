@@ -4,7 +4,7 @@ import type { XCell, XSheet } from '../lib/xlsx'
 
 function Cell({ cell, bold, first }: { cell: XCell; bold?: boolean; first?: boolean }) {
   return (
-    <td className={cn('px-3 py-2', (isNumeric(cell) || first) && 'whitespace-nowrap', isNumeric(cell) && 'text-right tabular-nums', bold && 'font-semibold')}>
+    <td className={cn('px-3 py-1.5', (isNumeric(cell) || first) && 'whitespace-nowrap', isNumeric(cell) && 'text-right tabular-nums', bold && 'font-semibold')}>
       {formatCell(cell) || (cell.t === 'str' || cell.t === 'blank' ? '' : '—')}
     </td>
   )
@@ -28,7 +28,7 @@ export function ReportTable({ sheet, caption, emptyText }: { sheet: XSheet; capt
             {sheet.head.map((text, i) => {
               const sample = sheet.rows[0]?.[i]
               return (
-                <th key={text} scope="col" className={cn('px-3 py-2 font-medium', isNumeric(sample) && 'text-right')}>
+                <th key={text} scope="col" className={cn('px-3 py-1.5 font-medium', isNumeric(sample) && 'text-right')}>
                   {text}
                 </th>
               )

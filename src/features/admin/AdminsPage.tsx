@@ -40,11 +40,11 @@ function AdminsContent({ site, inviteOpen, onInviteOpenChange }: { site: AdminSi
       {admins.isPending && <LoadingBlock />}
       {admins.isError && <ErrorBlock text="Yöneticiler şu anda yüklenemedi. Lütfen tekrar deneyin." onRetry={() => void admins.refetch()} />}
       {admins.data && (
-        <ul className="space-y-3" aria-label="Yöneticiler">
+        <ul className="space-y-2" aria-label="Yöneticiler">
           {admins.data.map((a) => {
             const pending = a.isActive && a.activatedAt === null
             return (
-              <li key={a.profileId} className="space-y-2 rounded-lg border bg-card p-4">
+              <li key={a.profileId} className="space-y-1 rounded-lg border bg-card p-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="font-medium">

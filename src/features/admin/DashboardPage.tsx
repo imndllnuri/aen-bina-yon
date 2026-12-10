@@ -112,17 +112,17 @@ function DashboardContent({ site }: { site: AdminSite }) {
                 <caption className="sr-only">En çok borcu olan daireler</caption>
                 <thead className="bg-muted/50 text-left">
                   <tr>
-                    <th scope="col" className="px-3 py-2 font-medium">Daire</th>
-                    <th scope="col" className="px-3 py-2 font-medium">Kat maliki</th>
-                    <th scope="col" className="px-3 py-2 text-right font-medium">Borç</th>
+                    <th scope="col" className="px-3 py-1.5 font-medium">Daire</th>
+                    <th scope="col" className="px-3 py-1.5 font-medium">Kat maliki</th>
+                    <th scope="col" className="px-3 py-1.5 text-right font-medium">Borç</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
                   {debts.data.map((d) => (
                     <tr key={d.unitId}>
-                      <th scope="row" className="whitespace-nowrap px-3 py-2 text-left font-medium">{d.unitLabel}</th>
-                      <td className="px-3 py-2">{d.owners ?? '—'}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{formatKurus(d.balanceKurus)}</td>
+                      <th scope="row" className="whitespace-nowrap px-3 py-1.5 text-left font-medium">{d.unitLabel}</th>
+                      <td className="px-3 py-1.5">{d.owners ?? '—'}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">{formatKurus(d.balanceKurus)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -145,19 +145,19 @@ function DashboardContent({ site }: { site: AdminSite }) {
                 <caption className="sr-only">Son ödemeler</caption>
                 <thead className="bg-muted/50 text-left">
                   <tr>
-                    <th scope="col" className="px-3 py-2 font-medium">Tarih</th>
-                    <th scope="col" className="px-3 py-2 font-medium">Daire</th>
-                    <th scope="col" className="px-3 py-2 font-medium">Yöntem</th>
-                    <th scope="col" className="px-3 py-2 text-right font-medium">Tutar</th>
+                    <th scope="col" className="px-3 py-1.5 font-medium">Tarih</th>
+                    <th scope="col" className="px-3 py-1.5 font-medium">Daire</th>
+                    <th scope="col" className="px-3 py-1.5 font-medium">Yöntem</th>
+                    <th scope="col" className="px-3 py-1.5 text-right font-medium">Tutar</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
                   {latest.data.map((p) => (
                     <tr key={p.paymentId}>
-                      <td className="whitespace-nowrap px-3 py-2">{formatDateTime(p.paidAt)}</td>
-                      <td className="whitespace-nowrap px-3 py-2">{p.unitLabel}</td>
-                      <td className="px-3 py-2">{methodLabel(p.method)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{formatKurus(p.amountKurus)}</td>
+                      <td className="whitespace-nowrap px-3 py-1.5">{formatDateTime(p.paidAt)}</td>
+                      <td className="whitespace-nowrap px-3 py-1.5">{p.unitLabel}</td>
+                      <td className="px-3 py-1.5">{methodLabel(p.method)}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">{formatKurus(p.amountKurus)}</td>
                     </tr>
                   ))}
                 </tbody>

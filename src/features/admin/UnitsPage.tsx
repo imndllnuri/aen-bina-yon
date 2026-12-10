@@ -257,7 +257,7 @@ function UnitsContent({ site }: { site: AdminSite }) {
                             {residents.length === 0 ? (
                               <span className="text-muted-foreground">—</span>
                             ) : (
-                              <ul className="space-y-1">
+                              <ul className="space-y-0.5">
                                 {residents.map((r) => (
                                   <li key={r.id} className="flex flex-wrap items-center gap-1.5">
                                     <span>{r.fullName ?? r.email}</span>

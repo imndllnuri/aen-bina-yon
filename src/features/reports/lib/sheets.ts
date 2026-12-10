@@ -144,8 +144,20 @@ export function residentsSheet(rows: ResidentReportRow[]): XSheet {
   }
 }
 
-export function attendanceSheet(rows: AttendanceRow[]): XSheet {
+/**
+ * The attendance list (hazirun). For the whole site the total row is the site's (all units, 100%). For CHOSEN units
+ * (`partial`) the total adds up only those rows, so it never claims the whole building.
+ */
+export function attendanceSheet(rows: AttendanceRow[], partial = false): XSheet {
   const first = rows[0]
+  if (partial && first) {
+    const share = rows.reduce((a, r) => a + r.landShare, 0)
+    const pct = rows.reduce((a, r) => a + (r.sharePct ?? 0), 0)
+    return {
+      ...attendanceSheet(rows),
+      total: [str(null), str('TOPLAM (seçilen)'), str(`${rows.length} bağımsız bölüm`), str(null), { t: 'dec4', v: Math.round(share * 10_000) / 10_000 }, { t: 'dec4', v: Math.round(pct * 10_000) / 10_000 }, str(null)],
+    }
+  }
   return {
     name: 'Hazirun cetveli',
     head: ['Sıra', 'Blok', 'Kapı no', 'Kat maliki', 'Arsa payı', 'Pay (%)', 'İmza'],

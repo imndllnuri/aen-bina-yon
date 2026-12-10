@@ -102,7 +102,7 @@ function StaffContent({ site }: { site: AdminSite }) {
                     {member.assignments.length === 0 ? (
                       <span className="text-sm text-muted-foreground">No site you manage</span>
                     ) : (
-                      <ul className="space-y-1">
+                      <ul className="space-y-0.5">
                         {member.assignments.map((a) => (
                           <li key={a.id} className="flex flex-wrap items-center gap-1.5 text-sm">
                             <span>{siteName(a.siteId)}</span>

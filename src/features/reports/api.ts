@@ -54,8 +54,15 @@ export interface MonthRow {
   ratePct: number | null
 }
 
-export async function fetchMonthly(siteId: string, from: string, to: string): Promise<MonthRow[]> {
-  const { data, error } = await client().rpc('report_monthly', { p_site: siteId, p_from: from, p_to: to })
+/**
+ * The chosen units of a report (migration 0023): null = the whole site. The key is left out for the whole site, so the
+ * database uses its default (null).
+ */
+export type UnitChoice = string[] | null
+const unitsArg = (units: UnitChoice) => (units ? { p_units: units } : {})
+
+export async function fetchMonthly(siteId: string, from: string, to: string, units: UnitChoice = null): Promise<MonthRow[]> {
+  const { data, error } = await client().rpc('report_monthly', { p_site: siteId, p_from: from, p_to: to, ...unitsArg(units) })
   if (error) throw error
   return data.map((row) => ({
     month: row.month,
@@ -105,6 +112,9 @@ export interface CollectionRow {
   paymentId: string
   paidAt: string
   receiptNo: string
+  unitId: string
+  blockName: string
+  doorNo: string
   unitLabel: string
   payerName: string | null
   method: string
@@ -112,13 +122,16 @@ export interface CollectionRow {
   feeKurus: number
 }
 
-export async function fetchCollections(siteId: string, from: string, to: string, limit: number | null): Promise<CollectionRow[]> {
-  const { data, error } = await client().rpc('report_collections', { p_site: siteId, p_from: from, p_to: to, p_limit: limit as number })
+export async function fetchCollections(siteId: string, from: string, to: string, limit: number | null, units: UnitChoice = null): Promise<CollectionRow[]> {
+  const { data, error } = await client().rpc('report_collections', { p_site: siteId, p_from: from, p_to: to, p_limit: limit as number, ...unitsArg(units) })
   if (error) throw error
   return data.map((row) => ({
     paymentId: row.payment_id,
     paidAt: row.paid_at,
     receiptNo: row.receipt_no,
+    unitId: row.unit_id,
+    blockName: row.block_name,
+    doorNo: row.door_no,
     unitLabel: row.unit_label,
     payerName: row.payer_name,
     method: row.method,
@@ -135,8 +148,8 @@ export interface MethodTotal {
   feeKurus: number
 }
 
-export async function fetchCollectionsSummary(siteId: string, from: string, to: string): Promise<MethodTotal[]> {
-  const { data, error } = await client().rpc('report_collections_summary', { p_site: siteId, p_from: from, p_to: to })
+export async function fetchCollectionsSummary(siteId: string, from: string, to: string, units: UnitChoice = null): Promise<MethodTotal[]> {
+  const { data, error } = await client().rpc('report_collections_summary', { p_site: siteId, p_from: from, p_to: to, ...unitsArg(units) })
   if (error) throw error
   return data.map((row) => ({ method: row.method, count: row.payment_count, amountKurus: toKurus(row.amount), feeKurus: toKurus(row.fee) }))
 }

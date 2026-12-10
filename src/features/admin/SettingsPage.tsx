@@ -285,7 +285,7 @@ function ChargeTypesCard({ companyId }: { companyId: string }) {
         {types.data && (
           <ul className="divide-y rounded-lg border" aria-label="Borç türleri">
             {types.data.map((t) => (
-              <li key={t.id} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
+              <li key={t.id} className="flex flex-wrap items-center gap-3 px-3 py-1.5">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{t.name}</span>
