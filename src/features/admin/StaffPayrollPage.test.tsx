@@ -27,7 +27,7 @@ const ali: StaffMember = {
 }
 const nov: Payroll = {
   id: 'p1', staffId: 'st1', siteId: 's1', period: '2026-11-01', workDays: 30, grossPay: 30000, additions: 1500, sgkEmployee: 4200, unemploymentEmployee: 300,
-  incomeTax: 1000.5, stampTax: 99.5, otherDeductions: 500, netPay: 25400, employerSgk: null, employerUnemployment: null, status: 'paid', paidOn: '2026-12-01', notes: null,
+  incomeTax: 1000.5, stampTax: 99.5, otherDeductions: 500, netPay: 25400, employerSgk: null, employerUnemployment: null, rates: { sgkEmployee: null, unemploymentEmployee: null, incomeTax: null, stampTax: null, employerSgk: null, employerUnemployment: null }, status: 'paid', paidOn: '2026-12-01', notes: null,
 }
 const dec: Payroll = { ...nov, id: 'p2', period: '2026-12-01', status: 'draft', paidOn: null, additions: 0, netPay: 23900 }
 const plain = (s: string | null) => (s ?? '').replace(/\u00a0/g, ' ')
@@ -67,8 +67,8 @@ describe('Staff payroll page', () => {
     await user.clear(within(dialog).getByLabelText(/^Month/))
     await user.type(within(dialog).getByLabelText(/^Month/), '2026-11')
     await user.type(within(dialog).getByLabelText(/Gross pay/), '30.000')
-    await user.type(within(dialog).getByLabelText(/SGK employee share/), '4.200')
-    await user.type(within(dialog).getByLabelText(/Income tax/), '1.000,50')
+    await user.type(within(dialog).getByLabelText('SGK employee share (SGK işçi payı)'), '4.200')
+    await user.type(within(dialog).getByLabelText('Income tax (Gelir vergisi)'), '1.000,50')
     expect(plain(within(dialog).getByRole('status').textContent)).toContain('₺24.799,50')
     await user.selectOptions(within(dialog).getByLabelText(/Status/), 'paid')
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
@@ -79,6 +79,30 @@ describe('Staff payroll page', () => {
       expect(payrollApi.savePayroll).toHaveBeenCalledWith(null, expect.objectContaining({
         staff_id: 'st1', site_id: 's1', period: '2026-11-01', work_days: 30, gross_pay: 30000, sgk_employee: 4200, income_tax: 1000.5, additions: 0, status: 'paid', paid_on: '2026-12-01', employer_sgk: null,
       })),
+    )
+  })
+
+  it('calculates deductions from rates; a new month starts with the last rates', async () => {
+    payrollApi.fetchStaffPayrolls.mockResolvedValue([{ ...nov, rates: { sgkEmployee: 14, unemploymentEmployee: 1, incomeTax: 15, stampTax: 0.759, employerSgk: null, employerUnemployment: null } }])
+    const user = userEvent.setup()
+    open()
+    await user.click(await screen.findByRole('button', { name: /Add a month/ }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('textbox', { name: /SGK employee share \(SGK işçi payı\) rate/ })).toHaveValue('14')
+    expect(within(dialog).getByRole('textbox', { name: /Stamp tax \(Damga vergisi\) rate/ })).toHaveValue('0,759')
+    await user.clear(within(dialog).getByLabelText(/^Month/))
+    await user.type(within(dialog).getByLabelText(/^Month/), '2026-12')
+    await user.type(within(dialog).getByLabelText(/Gross pay/), '30.000')
+    await user.type(within(dialog).getByLabelText(/^Additions/), '1.500')
+    expect(plain(within(dialog).getByLabelText('SGK employee share (SGK işçi payı) (calculated)').textContent)).toBe('₺4.410,00')
+    expect(plain(within(dialog).getByLabelText('Income tax (Gelir vergisi) (calculated)').textContent)).toBe('₺4.016,25')
+    expect(plain(within(dialog).getByRole('status').textContent)).toContain('₺22.519,66')
+    // clear a rate: its amount can be typed again
+    await user.clear(within(dialog).getByRole('textbox', { name: /Income tax \(Gelir vergisi\) rate/ }))
+    await user.type(within(dialog).getByLabelText('Income tax (Gelir vergisi)'), '3.000')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(payrollApi.savePayroll).toHaveBeenCalledWith(null, expect.objectContaining({ sgk_employee: 4410, sgk_employee_rate: 14, income_tax: 3000, income_tax_rate: null, stamp_tax: 239.09, stamp_tax_rate: 0.759 })),
     )
   })
 

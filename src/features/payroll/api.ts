@@ -13,6 +13,15 @@ function client() {
 type Row = Database['public']['Tables']['staff_payrolls']['Row']
 export type PayrollInput = Omit<Database['public']['Tables']['staff_payrolls']['Insert'], 'id' | 'net_pay' | 'created_at' | 'updated_at'>
 
+export interface PayrollRates {
+  sgkEmployee: number | null
+  unemploymentEmployee: number | null
+  incomeTax: number | null
+  stampTax: number | null
+  employerSgk: number | null
+  employerUnemployment: number | null
+}
+
 export interface Payroll {
   id: string
   staffId: string
@@ -30,15 +39,17 @@ export interface Payroll {
   netPay: number
   employerSgk: number | null
   employerUnemployment: number | null
+  /** Rates in percent (migration 0021). When set, the database calculated that amount from it. */
+  rates: PayrollRates
   status: 'draft' | 'paid'
   paidOn: string | null
   notes: string | null
 }
 
 const COLUMNS =
-  'id, staff_id, site_id, period, work_days, gross_pay, additions, sgk_employee, unemployment_employee, income_tax, stamp_tax, other_deductions, net_pay, employer_sgk, employer_unemployment, status, paid_on, notes'
+  'id, staff_id, site_id, period, work_days, gross_pay, additions, sgk_employee, unemployment_employee, income_tax, stamp_tax, other_deductions, net_pay, employer_sgk, employer_unemployment, status, paid_on, notes, sgk_employee_rate, unemployment_employee_rate, income_tax_rate, stamp_tax_rate, employer_sgk_rate, employer_unemployment_rate'
 
-function toPayroll(r: Pick<Row, 'id' | 'staff_id' | 'site_id' | 'period' | 'work_days' | 'gross_pay' | 'additions' | 'sgk_employee' | 'unemployment_employee' | 'income_tax' | 'stamp_tax' | 'other_deductions' | 'net_pay' | 'employer_sgk' | 'employer_unemployment' | 'status' | 'paid_on' | 'notes'>): Payroll {
+function toPayroll(r: Pick<Row, 'id' | 'staff_id' | 'site_id' | 'period' | 'work_days' | 'gross_pay' | 'additions' | 'sgk_employee' | 'unemployment_employee' | 'income_tax' | 'stamp_tax' | 'other_deductions' | 'net_pay' | 'employer_sgk' | 'employer_unemployment' | 'status' | 'paid_on' | 'notes' | 'sgk_employee_rate' | 'unemployment_employee_rate' | 'income_tax_rate' | 'stamp_tax_rate' | 'employer_sgk_rate' | 'employer_unemployment_rate'>): Payroll {
   return {
     id: r.id,
     staffId: r.staff_id,
@@ -55,6 +66,14 @@ function toPayroll(r: Pick<Row, 'id' | 'staff_id' | 'site_id' | 'period' | 'work
     netPay: r.net_pay ?? 0,
     employerSgk: r.employer_sgk,
     employerUnemployment: r.employer_unemployment,
+    rates: {
+      sgkEmployee: r.sgk_employee_rate,
+      unemploymentEmployee: r.unemployment_employee_rate,
+      incomeTax: r.income_tax_rate,
+      stampTax: r.stamp_tax_rate,
+      employerSgk: r.employer_sgk_rate,
+      employerUnemployment: r.employer_unemployment_rate,
+    },
     status: r.status === 'paid' ? 'paid' : 'draft',
     paidOn: r.paid_on,
     notes: r.notes,

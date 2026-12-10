@@ -57,6 +57,7 @@ use the **local** database unless you add `--remote`.
 | `supabase/migrations/0018_phone_verification_staff.sql` | phone verification (a **mock** SMS code: `request_phone_code` returns the code, `verify_phone_code` checks it and marks `profiles.phone_verified_at`; a new number clears the mark) and staff: `staff_members` (company staff, records only, no account yet) and `staff_assignments` (site + role, one or more per person). Admins only (see "Staff and phone verification" below) |
 | `supabase/migrations/0019_site_details_contracts.sql` | building facts on `sites` (neighbourhood, street, building number, postal code, floors, year built) and `site_contracts`: the management contract of each site (start and end date, optional monthly fee and notes; one per site). Contracts are admins only; residents read only the address facts of their own building |
 | `supabase/migrations/0020_staff_payroll.sql` | staff payroll (bordro): `staff_payrolls`, one row per staff member, site and month; amounts typed in from the accountant, `net_pay` calculated by the database; only the admins of that site see it; staff and sites with payrolls cannot be deleted (see "Staff and phone verification" below) |
+| `supabase/migrations/0021_payroll_rates.sql` | payroll rates: each deduction and employer share can have a rate in percent; when set, the database calculates the amount (base = gross + additions; income tax on base minus SGK and unemployment shares), rounded to kuruş. No rate is in code: the company sets them |
 | `supabase/functions/invite-resident/` | Edge Function: an admin invites a resident and gets a one-time link (see below) |
 | `supabase/seed.sql` | Demo site: 2 blocks, 16 units (local `db reset` only) |
 | `supabase/tests/database/` | pgTAP tests: who can see and change what (RLS) |
@@ -628,7 +629,9 @@ reads the quote requests and contact messages, and is the only one who adds a si
   send the code by SMS inside `request_phone_code` (or an Edge Function) and stop returning `demo_code`.
 - **Payroll** (Staff → receipt icon, `/#/yonetim/staff/<id>/payroll`): one row per person, building and month. The amounts (gross pay,
   additions, SGK and unemployment shares, income and stamp tax, other deductions, optional employer cost) come from the
-  accountant; nothing calculates tax. The database calculates the net pay. A Kapıcı at two buildings gets one payroll per building.
+  accountant, OR are calculated from a rate (%) you write (0021): SGK, unemployment, stamp tax and employer shares on gross +
+  additions, income tax on that base minus the SGK and unemployment shares. No rate is in code; a new month starts with the
+  person's last rates. The database calculates these amounts and the net pay; the form shows the same numbers as a preview. A Kapıcı at two buildings gets one payroll per building.
   Salaries are seen only by the admins of the paying building (not by other admins of the company). The payslip (bordro) PDF is
   made in the browser (`src/features/payroll/components/PayslipDocument.tsx`) and shows the FULL national ID (it is the
   employee's own document); a draft is marked "DRAFT".

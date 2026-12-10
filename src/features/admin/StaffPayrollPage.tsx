@@ -168,6 +168,7 @@ function PayrollContent({ site, staffId }: { site: AdminSite; staffId: string })
         sites={workSites}
         defaultSiteId={workSites.some((s) => s.id === site.id) ? site.id : (workSites[0]?.id ?? '')}
         defaultMonth={currentMonthIstanbul().slice(0, 7)}
+        lastRates={payrolls.data[0]?.rates}
         onSaved={refresh}
       />
       <ConfirmDialog

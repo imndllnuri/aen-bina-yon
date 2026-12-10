@@ -10,8 +10,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { formatKurus } from '@/lib/money'
-import { savePayroll, type Payroll } from '../api'
-import { netPreviewKurus, payrollErrorMessage, payrollSchema, toPayrollForm, toPayrollInput, type PayrollFormValues } from '../lib/payroll'
+import { savePayroll, type Payroll, type PayrollRates } from '../api'
+import { effectiveKurus, netPreviewKurus, payrollErrorMessage, payrollSchema, RATED, rateMilli, toPayrollForm, toPayrollInput, type PayrollFormValues, type RatedField } from '../lib/payroll'
 
 export interface PayrollTarget {
   /** undefined: a new month */
@@ -28,6 +28,8 @@ interface PayrollDialogProps {
   defaultSiteId: string
   /** "YYYY-MM" for a new payroll */
   defaultMonth: string
+  /** The rates of the person's last payroll: a new month starts with them. */
+  lastRates?: PayrollRates
   onSaved: () => Promise<unknown>
 }
 
@@ -49,7 +51,7 @@ export function PayrollDialog(props: PayrollDialogProps) {
   )
 }
 
-function PayrollForm({ target, onOpenChange, staffId, staffName, sites, defaultSiteId, defaultMonth, onSaved }: PayrollDialogProps & { target: PayrollTarget }) {
+function PayrollForm({ target, onOpenChange, staffId, staffName, sites, defaultSiteId, defaultMonth, lastRates, onSaved }: PayrollDialogProps & { target: PayrollTarget }) {
   const [error, setError] = useState<string | null>(null)
   const editing = target.payroll
   const {
@@ -57,18 +59,11 @@ function PayrollForm({ target, onOpenChange, staffId, staffName, sites, defaultS
     control,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<PayrollFormValues>({ resolver: zodResolver(payrollSchema), defaultValues: toPayrollForm(editing, { siteId: defaultSiteId, month: defaultMonth }) })
-  const values = useWatch({ control })
-  const status = values.status
-  const net = netPreviewKurus({
-    grossPay: values.grossPay ?? '',
-    additions: values.additions ?? '',
-    sgkEmployee: values.sgkEmployee ?? '',
-    unemploymentEmployee: values.unemploymentEmployee ?? '',
-    incomeTax: values.incomeTax ?? '',
-    stampTax: values.stampTax ?? '',
-    otherDeductions: values.otherDeductions ?? '',
-  })
+  } = useForm<PayrollFormValues>({ resolver: zodResolver(payrollSchema), defaultValues: toPayrollForm(editing, { siteId: defaultSiteId, month: defaultMonth, lastRates }) })
+  const watched = useWatch({ control }) as PayrollFormValues
+  const status = watched.status
+  const net = netPreviewKurus(watched)
+  const calculated = effectiveKurus(watched)
 
   const onSubmit = async (v: PayrollFormValues) => {
     setError(null)
@@ -87,6 +82,30 @@ function PayrollForm({ target, onOpenChange, staffId, staffName, sites, defaultS
       {(p) => <Input {...p} {...register(name)} inputMode="decimal" placeholder="0" className="h-10" />}
     </FormField>
   )
+
+  /** A deduction with its rate: with a rate the amount is calculated (shown, not typed); without one it is typed. */
+  const rated = (name: RatedField, label: string, example: string) => {
+    const rateName = RATED[name]
+    const hasRate = rateMilli(watched[rateName] ?? '') != null
+    const value = calculated?.[name]
+    return (
+      <div className="grid grid-cols-[6.5rem_1fr] items-start gap-2">
+        <FormField id={`payroll-${rateName}`} label="Rate %" error={errors[rateName]?.message}>
+          {(p) => <Input {...p} {...register(rateName)} inputMode="decimal" placeholder={example} className="h-10" aria-label={`${label} rate (percent)`} />}
+        </FormField>
+        {hasRate ? (
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium">{label}</p>
+            <p className="flex h-10 items-center rounded-lg bg-muted px-2.5 text-sm tabular-nums" aria-label={`${label} (calculated)`}>
+              {value == null ? '—' : formatKurus(value)}
+            </p>
+          </div>
+        ) : (
+          amount(name, label)
+        )}
+      </div>
+    )
+  }
 
   return (
     <>
@@ -134,11 +153,15 @@ function PayrollForm({ target, onOpenChange, staffId, staffName, sites, defaultS
         </Section>
 
         <Section title="Deductions of the employee">
+          <p className="text-xs text-muted-foreground">
+            Write a rate (%) to calculate an amount, or leave the rate empty and type the amount. The rates are yours to set; a new month starts with the last
+            ones. Base: gross pay + additions. Income tax: that base minus the SGK and unemployment shares.
+          </p>
           <div className="grid gap-4 sm:grid-cols-2">
-            {amount('sgkEmployee', 'SGK employee share (SGK işçi payı)')}
-            {amount('unemploymentEmployee', 'Unemployment insurance (İşsizlik sigortası)')}
-            {amount('incomeTax', 'Income tax (Gelir vergisi)')}
-            {amount('stampTax', 'Stamp tax (Damga vergisi)')}
+            {rated('sgkEmployee', 'SGK employee share (SGK işçi payı)', '14')}
+            {rated('unemploymentEmployee', 'Unemployment insurance (İşsizlik sigortası)', '1')}
+            {rated('incomeTax', 'Income tax (Gelir vergisi)', '15')}
+            {rated('stampTax', 'Stamp tax (Damga vergisi)', '0,759')}
           </div>
           {amount('otherDeductions', 'Other deductions', 'An advance (avans), icra…')}
         </Section>
@@ -151,8 +174,8 @@ function PayrollForm({ target, onOpenChange, staffId, staffName, sites, defaultS
         <Section title="Employer's cost (optional)">
           <p className="text-xs text-muted-foreground">What the building pays on top of the gross pay. It is not taken from the employee.</p>
           <div className="grid gap-4 sm:grid-cols-2">
-            {amount('employerSgk', 'Employer SGK share (SGK işveren payı)')}
-            {amount('employerUnemployment', 'Employer unemployment insurance')}
+            {rated('employerSgk', 'Employer SGK share (SGK işveren payı)', '15,75')}
+            {rated('employerUnemployment', 'Employer unemployment insurance', '2')}
           </div>
         </Section>
 

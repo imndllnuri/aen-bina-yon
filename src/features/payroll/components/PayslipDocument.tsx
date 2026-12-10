@@ -3,7 +3,7 @@ import { PDF_FONT } from '@/lib/pdf-fonts'
 import { formatDate } from '@/lib/format'
 import { formatKurus, toKurus } from '@/lib/money'
 import type { Payroll } from '../api'
-import { deductionsKurus, payrollMonth } from '../lib/payroll'
+import { deductionsKurus, payrollMonth, rateSuffix } from '../lib/payroll'
 
 // The payslip (bordro) PDF of one staff member for one month and one building. Loaded only when somebody asks for it.
 
@@ -97,10 +97,10 @@ export function PayslipDocument({ data }: { data: PayslipData }) {
           </View>
           <View style={styles.column}>
             <Text style={styles.section}>Deductions</Text>
-            <Line label="SGK employee share" amount={p.sgkEmployee} />
-            <Line label="Unemployment insurance" amount={p.unemploymentEmployee} />
-            <Line label="Income tax (Gelir vergisi)" amount={p.incomeTax} />
-            <Line label="Stamp tax (Damga vergisi)" amount={p.stampTax} />
+            <Line label={`SGK employee share${rateSuffix(p.rates.sgkEmployee)}`} amount={p.sgkEmployee} />
+            <Line label={`Unemployment insurance${rateSuffix(p.rates.unemploymentEmployee)}`} amount={p.unemploymentEmployee} />
+            <Line label={`Income tax (Gelir vergisi)${rateSuffix(p.rates.incomeTax)}`} amount={p.incomeTax} />
+            <Line label={`Stamp tax (Damga vergisi)${rateSuffix(p.rates.stampTax)}`} amount={p.stampTax} />
             <Line label="Other (advance, icra…)" amount={p.otherDeductions} />
             <View style={styles.total}>
               <Text>Total deductions</Text>
@@ -119,7 +119,7 @@ export function PayslipDocument({ data }: { data: PayslipData }) {
           <View style={styles.employer}>
             <Text style={styles.small}>
               Employer&apos;s cost (not deducted from the employee):{' '}
-              {[p.employerSgk !== null ? `SGK ${money(p.employerSgk)}` : null, p.employerUnemployment !== null ? `unemployment insurance ${money(p.employerUnemployment)}` : null]
+              {[p.employerSgk !== null ? `SGK${rateSuffix(p.rates.employerSgk)} ${money(p.employerSgk)}` : null, p.employerUnemployment !== null ? `unemployment insurance${rateSuffix(p.rates.employerUnemployment)} ${money(p.employerUnemployment)}` : null]
                 .filter(Boolean)
                 .join(' · ')}
             </Text>
@@ -133,7 +133,8 @@ export function PayslipDocument({ data }: { data: PayslipData }) {
         </View>
 
         <Text style={styles.footer} fixed>
-          The amounts are entered from the payroll prepared by the accountant. The net pay is calculated as total earnings minus total deductions.
+          A rate in brackets means the amount was calculated from it: on gross pay + additions; income tax on that base minus the SGK and unemployment
+          shares. Other amounts were entered from the accountant's payroll. Net pay = total earnings - total deductions.
         </Text>
       </Page>
     </Document>
