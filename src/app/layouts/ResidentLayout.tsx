@@ -56,13 +56,13 @@ export function ResidentLayout() {
 
   return (
     <div className="flex min-h-svh flex-col md:flex-row">
-      <aside className="hidden w-64 shrink-0 flex-col gap-6 border-r bg-sidebar p-4 md:flex print:hidden">
+      <aside className="hidden w-64 shrink-0 flex-col gap-6 border-r border-sidebar-border bg-sidebar p-4 backdrop-blur-xl md:flex print:hidden">
         <BrandLogo to="/panel" />
         <SidebarNav groups={sidebarGroups} />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur print:hidden">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border/60 bg-background/55 px-4 backdrop-blur-xl print:hidden">
           <div className="md:hidden">
             <BrandLogo to="/panel" />
           </div>
@@ -93,7 +93,7 @@ export function ResidentLayout() {
 
         <nav
           aria-label="Alt menü"
-          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden print:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border/60 bg-background/75 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden print:hidden"
         >
           {tabs.map((tab) => (
             <NavLink

@@ -1,22 +1,25 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-/* Self-hosted fonts. Both packages include the latin-ext subset (ç ğ ı İ ö ş ü). */
-@import "@fontsource-variable/inter";
-@import "@fontsource-variable/plus-jakarta-sans";
+/* Self-hosted fonts (no outside font service). Both include the latin-ext subset (ç ğ ı İ ö ş ü). */
+@import "@fontsource-variable/manrope";
+@import "@fontsource-variable/sora";
 
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Theme: "Derin Teal + Sıcak Amber" (plan, section 11).
+ * Theme: Nakışlı Group "glass" (2026-12): brand teal + deep navy + one champagne-gold accent, on a soft colour mesh,
+ * with frosted glass panels (see the `glass` utilities below). Long tables and forms sit on an almost solid surface:
+ * --card is 86% opaque, so text on it stays easy to read. Older browsers and "reduce transparency" get solid surfaces.
+ * (Before: "Derin Teal + Sıcak Amber", plan section 11.)
  *
  * shadcn's own tokens (--primary, --ring, ...) carry the teal.
  * Do NOT put amber into --accent: shadcn uses --accent for hover on menus and
  * ghost buttons, so every hover would turn amber. Amber lives in --highlight.
  */
 @theme inline {
-    --font-sans: 'Inter Variable', system-ui, sans-serif;
-    --font-display: 'Plus Jakarta Sans Variable', 'Inter Variable', system-ui, sans-serif;
+    --font-sans: 'Manrope Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-display: 'Sora Variable', 'Manrope Variable', system-ui, sans-serif;
     --font-heading: var(--font-display);
 
     --color-sidebar-ring: var(--sidebar-ring);
@@ -59,6 +62,7 @@
     --color-brand-foreground: var(--brand-foreground);
     --color-primary-soft: var(--primary-soft);
     --color-highlight: var(--highlight);
+    --color-gold: var(--gold);
     --color-highlight-foreground: var(--highlight-foreground);
     --color-success: var(--success);
     --color-warning: var(--warning);
@@ -75,96 +79,143 @@
 }
 
 :root {
-    --background: #F8FAFC;
-    --foreground: #0F172A;
-    --card: #FFFFFF;
-    --card-foreground: #0F172A;
+    --background: #EEF3F6;
+    --foreground: #13212F;
+    /* glass surfaces: cards almost solid (tables and forms), popovers solid */
+    --card: rgba(255, 255, 255, 0.86);
+    --card-foreground: #13212F;
     --popover: #FFFFFF;
-    --popover-foreground: #0F172A;
+    --popover-foreground: #13212F;
     --primary: #0F766E;
     --primary-foreground: #FFFFFF;
-    --secondary: #F1F5F9;
-    --secondary-foreground: #0F172A;
-    --muted: #F1F5F9;
-    --muted-foreground: #475569;
-    --accent: #F1F5F9;
-    --accent-foreground: #0F172A;
+    --secondary: rgba(13, 27, 42, 0.05);
+    --secondary-foreground: #13212F;
+    --muted: rgba(13, 27, 42, 0.05);
+    --muted-foreground: #4B5B68;
+    --accent: rgba(15, 118, 110, 0.08);
+    --accent-foreground: #13212F;
     --destructive: #DC2626;
-    --border: #E2E8F0;
-    --input: #E2E8F0;
+    --border: rgba(13, 27, 42, 0.11);
+    --input: rgba(13, 27, 42, 0.16);
     --ring: #0F766E;
 
-    --primary-soft: #F0FDFA;
-    --highlight: #F59E0B;
-    --highlight-foreground: #0F172A;
+    --primary-soft: #E3F4F1;
+    /* champagne gold: the one elegant accent (labels, the logo dot, key buttons on the brand band) */
+    --highlight: #C49A4C;
+    --highlight-foreground: #0D1B2A;
+    --gold: #B8893D;
     --success: #16A34A;
     --warning: #D97706;
     --info: #2563EB;
 
     /* Defined only here: the .dark block below does not change them. */
     --brand: #0F766E;
-    --brand-deep: #0B4F4A;
+    --brand-deep: #0D1B2A;
     --brand-foreground: #FFFFFF;
 
+    /* the soft colour mesh behind everything, and the glass */
+    --mesh-1: rgba(15, 118, 110, 0.22);
+    --mesh-2: rgba(59, 104, 168, 0.18);
+    --mesh-3: rgba(196, 154, 76, 0.18);
+    --glass: rgba(255, 255, 255, 0.58);
+    --glass-strong: rgba(255, 255, 255, 0.8);
+    --glass-edge: rgba(255, 255, 255, 0.75);
+    --glass-shadow: 0 10px 30px rgba(13, 27, 42, 0.1);
+
     --chart-1: #0F766E;
-    --chart-2: #F59E0B;
+    --chart-2: #C49A4C;
     --chart-3: #2563EB;
     --chart-4: #16A34A;
     --chart-5: #64748B;
 
-    --radius: 0.625rem;
+    --radius: 0.75rem;
 
-    --sidebar: #FFFFFF;
-    --sidebar-foreground: #0F172A;
+    --sidebar: rgba(255, 255, 255, 0.62);
+    --sidebar-foreground: #13212F;
     --sidebar-primary: #0F766E;
     --sidebar-primary-foreground: #FFFFFF;
-    --sidebar-accent: #F0FDFA;
+    --sidebar-accent: #E3F4F1;
     --sidebar-accent-foreground: #0F766E;
-    --sidebar-border: #E2E8F0;
+    --sidebar-border: rgba(13, 27, 42, 0.09);
     --sidebar-ring: #0F766E;
 }
 
 .dark {
-    --background: #0B1220;
-    --foreground: #E5E7EB;
-    --card: #111827;
-    --card-foreground: #E5E7EB;
-    --popover: #111827;
-    --popover-foreground: #E5E7EB;
+    --background: #08131E;
+    --foreground: #E6EEF3;
+    --card: rgba(16, 30, 43, 0.86);
+    --card-foreground: #E6EEF3;
+    --popover: #0F1D2A;
+    --popover-foreground: #E6EEF3;
     --primary: #2DD4BF;
     --primary-foreground: #042F2E;
-    --secondary: #1F2937;
-    --secondary-foreground: #E5E7EB;
-    --muted: #1F2937;
-    --muted-foreground: #94A3B8;
-    --accent: #1F2937;
-    --accent-foreground: #E5E7EB;
+    --secondary: rgba(230, 238, 243, 0.07);
+    --secondary-foreground: #E6EEF3;
+    --muted: rgba(230, 238, 243, 0.07);
+    --muted-foreground: #9DB0BD;
+    --accent: rgba(45, 212, 191, 0.1);
+    --accent-foreground: #E6EEF3;
     --destructive: #F87171;
-    --border: #1F2937;
-    --input: #374151;
+    --border: rgba(230, 238, 243, 0.11);
+    --input: rgba(230, 238, 243, 0.16);
     --ring: #2DD4BF;
 
-    --primary-soft: #134E4A;
-    --highlight: #FBBF24;
-    --highlight-foreground: #0F172A;
+    --primary-soft: #12403B;
+    --highlight: #D6AA5E;
+    --highlight-foreground: #0D1B2A;
+    --gold: #D6AA5E;
     --success: #4ADE80;
     --warning: #FBBF24;
     --info: #60A5FA;
 
+    --mesh-1: rgba(15, 118, 110, 0.35);
+    --mesh-2: rgba(37, 70, 120, 0.35);
+    --mesh-3: rgba(140, 100, 40, 0.22);
+    --glass: rgba(16, 30, 43, 0.55);
+    --glass-strong: rgba(16, 30, 43, 0.8);
+    --glass-edge: rgba(255, 255, 255, 0.1);
+    --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+
     --chart-1: #2DD4BF;
-    --chart-2: #FBBF24;
+    --chart-2: #D6AA5E;
     --chart-3: #60A5FA;
     --chart-4: #4ADE80;
     --chart-5: #94A3B8;
 
-    --sidebar: #111827;
-    --sidebar-foreground: #E5E7EB;
+    --sidebar: rgba(16, 30, 43, 0.6);
+    --sidebar-foreground: #E6EEF3;
     --sidebar-primary: #2DD4BF;
     --sidebar-primary-foreground: #042F2E;
-    --sidebar-accent: #134E4A;
+    --sidebar-accent: #12403B;
     --sidebar-accent-foreground: #2DD4BF;
-    --sidebar-border: #1F2937;
+    --sidebar-border: rgba(230, 238, 243, 0.09);
     --sidebar-ring: #2DD4BF;
+}
+
+/* Glass, as Tailwind utilities: `glass` for bars, panels and tiles; `glass-strong` where text is dense. */
+@utility glass {
+  background-color: var(--glass);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+}
+@utility glass-strong {
+  background-color: var(--glass-strong);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+}
+
+/* Without backdrop blur (older browsers) or with "reduce transparency": solid surfaces, same colours. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --glass: rgba(255, 255, 255, 0.94); --glass-strong: #FFFFFF; --card: #FFFFFF; --sidebar: #FFFFFF }
+  .dark { --glass: rgba(16, 30, 43, 0.96); --glass-strong: #101E2B; --card: #101E2B; --sidebar: #101E2B }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --glass: rgba(255, 255, 255, 0.96); --glass-strong: #FFFFFF; --card: #FFFFFF; --sidebar: #FFFFFF }
+  .dark { --glass: rgba(16, 30, 43, 0.97); --glass-strong: #101E2B; --card: #101E2B; --sidebar: #101E2B }
 }
 
 @layer base {
@@ -172,14 +223,25 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply text-foreground antialiased;
+    /* the soft colour mesh that the glass blurs; fixed, so it does not slide while scrolling */
+    background-color: var(--background);
+    background-image:
+      radial-gradient(55% 45% at 8% 0%, var(--mesh-1), transparent 70%),
+      radial-gradient(50% 40% at 95% 8%, var(--mesh-2), transparent 70%),
+      radial-gradient(60% 50% at 70% 100%, var(--mesh-3), transparent 70%);
+    background-attachment: fixed;
+  }
+  @media print {
+    body { background-image: none; background-color: #FFFFFF }
   }
   html {
     @apply font-sans;
   }
   h1, h2, h3, h4 {
     font-family: var(--font-display);
-    letter-spacing: -0.01em;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
   }
 
   /* Plan: all motion is off for people who ask for reduced motion. */

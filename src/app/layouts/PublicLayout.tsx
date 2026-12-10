@@ -29,7 +29,7 @@ export function PublicLayout() {
 
   return (
     <div className="flex min-h-svh flex-col">
-      <div className="hidden bg-brand text-brand-foreground sm:block">
+      <div className="hidden bg-brand-deep text-brand-foreground sm:block">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-1.5 text-xs">
           <a href={`tel:${site.phone.replace(/\s/g, '')}`} className="flex items-center gap-1.5 hover:underline">
             <Phone className="size-3.5" aria-hidden="true" /> {site.phone}
@@ -40,7 +40,7 @@ export function PublicLayout() {
         </div>
       </div>
 
-      <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-border/60 bg-background/55 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4">
           <BrandLogo />
           <DemoBadge />
@@ -108,7 +108,7 @@ export function PublicLayout() {
 
       <WhatsAppButton />
 
-      <footer className="border-t bg-card">
+      <footer className="border-t bg-card backdrop-blur-md">
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-3">
           <div className="space-y-3">
             <BrandLogo />
