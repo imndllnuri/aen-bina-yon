@@ -112,7 +112,7 @@ export const useCharges = (siteId: string, filters: ChargeFilters) =>
     placeholderData: keepPreviousData,
   })
 export const useBatches = (siteId: string) => useQuery({ queryKey: adminKeys.batches(siteId), queryFn: () => fetchBatches(siteId) })
-export const useAdminPayments = (siteId: string) => useQuery({ queryKey: adminKeys.payments(siteId), queryFn: () => fetchAdminPayments(siteId) })
+export const useAdminPayments = (siteId: string | 'all') => useQuery({ queryKey: adminKeys.payments(siteId), queryFn: () => fetchAdminPayments(siteId) })
 export const usePlans = (siteId: string) => useQuery({ queryKey: adminKeys.plans(siteId), queryFn: () => fetchPlans(siteId) })
 
 /** After any charge change: lines, batches and plans all show the new state. */

@@ -19,6 +19,7 @@ const api = vi.hoisted(() => ({
   fetchBusinesses: vi.fn(),
   saveBusiness: vi.fn(),
   deleteBusiness: vi.fn(),
+  fetchOwnerContacts: vi.fn(),
 }))
 vi.mock('./api', async (importOriginal) => ({ ...(await importOriginal<typeof import('./api')>()), ...api }))
 
@@ -42,6 +43,7 @@ beforeEach(() => {
     unit({ id: 'u10', doorNo: '10', floor: 3 }),
   ])
   api.fetchBusinesses.mockResolvedValue(new Map<string, Business>())
+  api.fetchOwnerContacts.mockResolvedValue(new Map())
   for (const fn of [api.createBlock, api.renameBlock, api.deleteBlock, api.createUnit, api.updateUnit, api.archiveUnit, api.createUnitsBulk, api.saveBusiness, api.deleteBusiness]) {
     fn.mockResolvedValue(undefined)
   }
@@ -309,5 +311,65 @@ describe('Daireler page: stores', () => {
     expect(api.deleteBusiness).not.toHaveBeenCalled()
     await user.click(within(dialog).getByRole('button', { name: /Click again to remove/ }))
     await waitFor(() => expect(api.deleteBusiness).toHaveBeenCalledWith('s1'))
+  })
+})
+
+describe('Daireler page: tabs, search and filters (50+ units)', () => {
+  const many = [
+    unit({ id: 'u1', doorNo: '1', residencies: [live] }),
+    unit({ id: 'u2', doorNo: '2', status: 'vacant' }),
+    unit({ id: 's1', doorNo: 'S1', type: 'dukkan' }),
+    unit({ id: 'b5', blockId: 'b2', doorNo: '5' }),
+  ]
+  const doors = (region: HTMLElement) => within(region).getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[0].textContent)
+
+  it('has a tab per block with counts; a block tab shows only that block', async () => {
+    api.fetchUnits.mockResolvedValue(many)
+    const user = userEvent.setup()
+    open()
+    expect(await screen.findByRole('tab', { name: 'All (4)' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'A Blok (3)' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'B Blok (1)' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: /B Blok/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'A Blok (3)' }))
+    expect(screen.queryByRole('region', { name: /B Blok/ })).not.toBeInTheDocument()
+    expect(doors(screen.getByRole('region', { name: /A Blok/ }))).toEqual(['1', '2', 'S1'])
+  })
+
+  it('searches by resident name and shows "x of y"; tab counts follow the search', async () => {
+    api.fetchUnits.mockResolvedValue(many)
+    const user = userEvent.setup()
+    open()
+    await user.type(await screen.findByRole('searchbox', { name: 'Search' }), 'ayşe')
+    const region = screen.getByRole('region', { name: /A Blok/ })
+    expect(doors(region)).toEqual(['1'])
+    expect(within(region).getByText(/1 of 3 daire/)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /B Blok/ })).not.toBeInTheDocument() // no match there
+    expect(screen.getByRole('tab', { name: 'B Blok (0)' })).toBeInTheDocument()
+    expect(screen.getByText('1 of 4 units match.')).toBeInTheDocument()
+  })
+
+  it('searches a store by its business name and filters by type and status', async () => {
+    api.fetchUnits.mockResolvedValue(many)
+    api.fetchBusinesses.mockResolvedValue(new Map([['s1', { unitId: 's1', business_name: 'Sea Market' } as Business]]))
+    const user = userEvent.setup()
+    open()
+    await user.type(await screen.findByRole('searchbox', { name: 'Search' }), 'sea market')
+    expect(doors(screen.getByRole('region', { name: /A Blok/ }))).toEqual(['S1'])
+    await user.click(screen.getByRole('button', { name: 'Clear' }))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'vacant')
+    expect(doors(screen.getByRole('region', { name: /A Blok/ }))).toEqual(['2'])
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'all')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Type' }), 'store')
+    expect(doors(screen.getByRole('region', { name: /A Blok/ }))).toEqual(['S1'])
+  })
+
+  it('says so when nothing matches', async () => {
+    api.fetchUnits.mockResolvedValue(many)
+    const user = userEvent.setup()
+    open()
+    await user.type(await screen.findByRole('searchbox', { name: 'Search' }), 'zzzz')
+    expect(screen.getByText('No unit matches the search and filters.')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /Blok/ })).not.toBeInTheDocument()
   })
 })

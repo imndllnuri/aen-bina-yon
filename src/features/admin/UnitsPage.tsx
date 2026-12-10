@@ -3,6 +3,9 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { NativeSelect } from '@/components/NativeSelect'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { todayIstanbul } from '@/lib/format'
@@ -15,7 +18,8 @@ import { SiteGate } from './components/SiteGate'
 import { UnitDialog } from './components/UnitDialog'
 import { isCurrentResidency } from './lib/residents'
 import { isBusinessUnit, UNIT_TYPES } from './lib/schemas'
-import { useBlocks, useBusinesses, useRefreshSite, useUnits } from './queries'
+import { isFiltering, NO_FILTERS, unitMatches, type StatusFilter, type TypeFilter, type UnitFilters } from './lib/units'
+import { useBlocks, useBusinesses, useOwnerContacts, useRefreshSite, useUnits } from './queries'
 
 const number = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 4 })
 const typeLabel = (value: string) => UNIT_TYPES.find((type) => type.value === value)?.label ?? value
@@ -33,6 +37,7 @@ function UnitsContent({ site }: { site: AdminSite }) {
   const blocks = useBlocks(site.id)
   const units = useUnits(site.id)
   const businesses = useBusinesses(site.id)
+  const ownerContacts = useOwnerContacts(site.id)
   const refresh = useRefreshSite(site.id)
   const today = todayIstanbul()
 
@@ -41,6 +46,9 @@ function UnitsContent({ site }: { site: AdminSite }) {
   const [bulkDialog, setBulkDialog] = useState<{ blockId?: string } | null>(null)
   const [confirm, setConfirm] = useState<ConfirmState | null>(null)
   const [businessTarget, setBusinessTarget] = useState<BusinessTarget | null>(null)
+  // Tabs (all blocks, or one block), search and filters: built for sites with 50+ units.
+  const [tab, setTab] = useState<string>('all')
+  const [filters, setFilters] = useState<UnitFilters>(NO_FILTERS)
 
   if (blocks.isPending || units.isPending || businesses.isPending) {
     return (
@@ -71,6 +79,21 @@ function UnitsContent({ site }: { site: AdminSite }) {
 
   const allUnits = units.data
   const hasBlocks = blocks.data.length > 0
+  const filtering = isFiltering(filters)
+  const blockName = (id: string) => blocks.data.find((b) => b.id === id)?.name ?? ''
+  const matches = (unit: (typeof allUnits)[number]) =>
+    unitMatches(
+      unit,
+      blockName(unit.blockId),
+      filters,
+      { businessName: businesses.data.get(unit.id)?.business_name, ownerName: ownerContacts.data?.get(unit.id)?.fullName },
+      today,
+    )
+  const shownUnits = allUnits.filter(matches)
+  const countIn = (blockId: string) => shownUnits.filter((u) => u.blockId === blockId).length
+  // A deleted block may still be the open tab: fall back to "all".
+  const activeTab = tab === 'all' || blocks.data.some((b) => b.id === tab) ? tab : 'all'
+  const visibleBlocks = blocks.data.filter((b) => (activeTab === 'all' || b.id === activeTab) && (!filtering || countIn(b.id) > 0))
 
   return (
     <>
@@ -96,13 +119,78 @@ function UnitsContent({ site }: { site: AdminSite }) {
         </div>
       )}
 
-      {blocks.data.map((block) => {
-        const blockUnits = allUnits.filter((unit) => unit.blockId === block.id)
+      {hasBlocks && (
+        <div className="space-y-3 rounded-xl border bg-card p-4">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-56 flex-1 space-y-1.5">
+              <label htmlFor="units-search" className="text-sm font-medium">
+                Search
+              </label>
+              <Input
+                id="units-search"
+                type="search"
+                value={filters.query}
+                onChange={(event) => setFilters((f) => ({ ...f, query: event.target.value }))}
+                placeholder="Door number, resident name or e-mail, store, owner…"
+                className="h-10"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="units-type" className="text-sm font-medium">
+                Type
+              </label>
+              <NativeSelect id="units-type" value={filters.type} onChange={(event) => setFilters((f) => ({ ...f, type: event.target.value as TypeFilter }))}>
+                <option value="all">All types</option>
+                <option value="flat">Flats (konut)</option>
+                <option value="store">Stores and offices</option>
+                <option value="other">Other (depo, otopark…)</option>
+              </NativeSelect>
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="units-status" className="text-sm font-medium">
+                Status
+              </label>
+              <NativeSelect id="units-status" value={filters.status} onChange={(event) => setFilters((f) => ({ ...f, status: event.target.value as StatusFilter }))}>
+                <option value="all">All</option>
+                <option value="occupied">Occupied (dolu)</option>
+                <option value="vacant">Vacant (boş)</option>
+              </NativeSelect>
+            </div>
+            {filtering && (
+              <Button variant="ghost" onClick={() => setFilters(NO_FILTERS)}>
+                Clear
+              </Button>
+            )}
+          </div>
+          <Tabs value={activeTab} onValueChange={setTab}>
+            <TabsList className="h-auto flex-wrap justify-start" aria-label="Blocks">
+              <TabsTrigger value="all">All ({shownUnits.length})</TabsTrigger>
+              {blocks.data.map((b) => (
+                <TabsTrigger key={b.id} value={b.id}>
+                  {b.name} ({countIn(b.id)})
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+          {filtering && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {shownUnits.length === 0 ? 'No unit matches the search and filters.' : `${shownUnits.length} of ${allUnits.length} units match.`}
+            </p>
+          )}
+        </div>
+      )}
+
+      {visibleBlocks.map((block) => {
+        const allInBlock = allUnits.filter((unit) => unit.blockId === block.id)
+        const blockUnits = allInBlock.filter(matches)
         return (
           <section key={block.id} aria-labelledby={`block-${block.id}`} className="overflow-hidden rounded-xl border bg-card">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
               <h2 id={`block-${block.id}`} className="font-display text-lg font-semibold">
-                {block.name} <span className="text-sm font-normal text-muted-foreground">· {blockUnits.length} daire</span>
+                {block.name}{' '}
+                <span className="text-sm font-normal text-muted-foreground">
+                  · {filtering ? `${blockUnits.length} of ${allInBlock.length}` : allInBlock.length} daire
+                </span>
               </h2>
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" onClick={() => setUnitDialog({ blockId: block.id })}>
@@ -121,8 +209,8 @@ function UnitsContent({ site }: { site: AdminSite }) {
                   size="icon-sm"
                   variant="ghost"
                   aria-label={`${block.name} bloğunu sil`}
-                  title={blockUnits.length > 0 ? 'Dairesi olan blok silinemez.' : undefined}
-                  disabled={blockUnits.length > 0}
+                  title={allInBlock.length > 0 ? 'Dairesi olan blok silinemez.' : undefined}
+                  disabled={allInBlock.length > 0}
                   onClick={() => setConfirm({ kind: 'deleteBlock', block })}
                 >
                   <Trash2 />

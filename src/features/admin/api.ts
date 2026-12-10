@@ -820,15 +820,25 @@ export interface AdminPaymentRow {
   voidReason: string | null
   /** Written by the admin when the payment was entered by hand. */
   note: string | null
+  /** The building (site) and unit of the payment, so lists of several buildings can show them. */
+  siteId: string
+  siteName: string
+  blockName: string
+  doorNo: string
 }
 
-export async function fetchAdminPayments(siteId: string): Promise<AdminPaymentRow[]> {
-  const { data, error } = await client()
+/** How many payments a list shows: per site, or for all the admin's buildings together. */
+export const PAYMENT_LIST_LIMIT = { site: 500, all: 1000 } as const
+
+/** The payments of one site, or with 'all' of every building this admin manages (row security decides). */
+export async function fetchAdminPayments(siteId: string | 'all'): Promise<AdminPaymentRow[]> {
+  let query = client()
     .from('payments')
-    .select('id, receipt_no, paid_at, unit_label, payer_name, amount, fee, method, provider, installments, status, void_reason, note, units!inner(blocks!inner(site_id))')
-    .eq('units.blocks.site_id', siteId)
-    .order('paid_at', { ascending: false })
-    .limit(500)
+    .select(
+      'id, receipt_no, paid_at, unit_label, payer_name, amount, fee, method, provider, installments, status, void_reason, note, units!inner(door_no, blocks!inner(name, site_id, sites!inner(id, name)))',
+    )
+  if (siteId !== 'all') query = query.eq('units.blocks.site_id', siteId)
+  const { data, error } = await query.order('paid_at', { ascending: false }).limit(siteId === 'all' ? PAYMENT_LIST_LIMIT.all : PAYMENT_LIST_LIMIT.site)
   if (error) throw error
   return data.map((row) => ({
     id: row.id,
@@ -844,6 +854,10 @@ export async function fetchAdminPayments(siteId: string): Promise<AdminPaymentRo
     status: row.status === 'voided' ? 'voided' : 'approved',
     voidReason: row.void_reason,
     note: row.note,
+    siteId: row.units.blocks.sites.id,
+    siteName: row.units.blocks.sites.name,
+    blockName: row.units.blocks.name,
+    doorNo: row.units.door_no,
   }))
 }
 

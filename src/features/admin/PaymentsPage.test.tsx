@@ -18,7 +18,8 @@ vi.mock('@/features/receipt/api', async (importOriginal) => ({ ...(await importO
 const routes = [{ path: '/yonetim/tahsilatlar', element: <AdminPaymentsPage /> }]
 const row = (over: Partial<AdminPaymentRow> = {}): AdminPaymentRow => ({
   id: 'p1', receiptNo: 'MKB-2026-000001', paidAt: '2026-11-09T10:30:00Z', unitLabel: 'A Blok · 1', payerName: 'Mehmet Malik', amountKurus: 60000, feeKurus: 0,
-  method: 'card', provider: 'mock', installments: 1, status: 'approved', voidReason: null, note: null, ...over,
+  method: 'card', provider: 'mock', installments: 1, status: 'approved', voidReason: null, note: null, siteId: 's1', siteName: 'Demo Sitesi',
+  blockName: 'A Blok', doorNo: '1', ...over,
 })
 
 const unit = (id: string, doorNo: string): UnitRow => ({ id, blockId: 'b1', doorNo, floor: null, type: 'daire', grossM2: null, landShare: null, status: 'active', residencies: [] })
@@ -62,9 +63,55 @@ beforeEach(() => {
   transfers.recordManualPayment.mockResolvedValue('pay-new')
 })
 
+const plainText = (s: string | null) => (s ?? '').replace(/\u00a0/g, ' ')
 const open = () => renderRoutes(routes, { path: '/yonetim/tahsilatlar', authState: signedInState(['admin']) })
 
 describe('Tahsilatlar', () => {
+  it('shows the building and the unit of each payment, a total, and a search', async () => {
+    api.fetchAdminPayments.mockResolvedValue([
+      row(),
+      row({ id: 'p2', receiptNo: 'MKB-2026-000002', payerName: 'Ayşe Işık', doorNo: '7', amountKurus: 150000 }),
+      row({ id: 'p3', receiptNo: 'MKB-2026-000003', status: 'voided' }),
+    ])
+    const user = userEvent.setup()
+    open()
+    const rows = (await screen.findAllByRole('row')).slice(1)
+    expect(within(rows[0]).getByText('Demo Sitesi')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('A Blok · 1')).toBeInTheDocument()
+    expect(plainText(screen.getByText(/payments shown/).textContent)).toBe('3 payments shown · approved total ₺2.100,00') // voided is not counted
+    await user.type(screen.getByRole('searchbox', { name: 'Search' }), 'IŞIK')
+    expect((await screen.findAllByRole('row')).slice(1)).toHaveLength(1)
+    await user.clear(screen.getByRole('searchbox', { name: 'Search' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Search' }), 'a blok 7')
+    expect((await screen.findAllByRole('row')).slice(1)).toHaveLength(1)
+    await user.clear(screen.getByRole('searchbox', { name: 'Search' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Search' }), 'zzz')
+    expect(await screen.findByText('No payment matches the search.')).toBeInTheDocument()
+  })
+
+  it('with several buildings: "All my buildings" lists them together, with a building filter', async () => {
+    api.fetchAdminSites.mockResolvedValue([
+      { id: 's1', name: 'Demo Sitesi', companyId: 'c1' },
+      { id: 's2', name: 'Deniz Apartmanı', companyId: 'c1' },
+    ])
+    api.fetchAdminPayments.mockImplementation(async (scope: string) =>
+      scope === 'all' ? [row(), row({ id: 'p9', receiptNo: 'MKB-2026-000009', siteId: 's2', siteName: 'Deniz Apartmanı', blockName: 'Tek Blok', doorNo: '3' })] : [row()],
+    )
+    const user = userEvent.setup()
+    open()
+    expect(await screen.findByRole('button', { name: /This site \(/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('combobox', { name: 'Building' })).not.toBeInTheDocument()
+    await screen.findByText('MKB-2026-000001') // the list of this site has loaded
+    await user.click(screen.getByRole('button', { name: 'All my buildings (2)' }))
+    await waitFor(() => expect(api.fetchAdminPayments).toHaveBeenCalledWith('all'))
+    expect(await screen.findByText('Tek Blok · 3')).toBeInTheDocument()
+    expect((await screen.findAllByRole('row')).slice(1)).toHaveLength(2)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Building' }), 's2')
+    const rows = (await screen.findAllByRole('row')).slice(1)
+    expect(rows).toHaveLength(1)
+    expect(within(rows[0]).getByText('Tek Blok · 3')).toBeInTheDocument()
+  })
+
   it('lists the payments of the site with receipt number, payer, method and total (amount + fee)', async () => {
     open()
     const rows = (await screen.findAllByRole('row')).slice(1)

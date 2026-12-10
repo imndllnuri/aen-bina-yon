@@ -1,42 +1,124 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { NativeSelect } from '@/components/NativeSelect'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ErrorBlock, LoadingBlock } from '@/components/StateBlocks'
 import { installmentsLabel, methodLabel } from '@/features/receipt/api'
 import { ReceiptButton } from '@/features/receipt/ReceiptButton'
 import { formatDateTime } from '@/lib/format'
 import { formatKurus } from '@/lib/money'
-import { voidPayment, type AdminPaymentRow, type AdminSite } from './api'
+import { PAYMENT_LIST_LIMIT, voidPayment, type AdminPaymentRow, type AdminSite } from './api'
 import { ManualPaymentDialog } from './components/ManualPaymentDialog'
 import { ReasonDialog } from './components/ReasonDialog'
 import { SiteGate } from './components/SiteGate'
-import { useAdminPayments, useRefreshCharges } from './queries'
+import { matchesPayment } from './lib/payments'
+import { adminKeys, useAdminPayments, useRefreshCharges, useSelectedSite } from './queries'
 
 function PaymentsContent({ site, manualOpen, onManualOpenChange }: { site: AdminSite; manualOpen: boolean; onManualOpenChange: (open: boolean) => void }) {
-  const payments = useAdminPayments(site.id)
-  const refresh = useRefreshCharges(site.id)
+  const { sites } = useSelectedSite()
+  // "This site" or every building this admin manages (the second one only makes sense with more than one).
+  const [scope, setScope] = useState<'site' | 'all'>('site')
+  const allMode = scope === 'all' && sites.length > 1
+  const payments = useAdminPayments(allMode ? 'all' : site.id)
+  const refreshSite = useRefreshCharges(site.id)
+  const queryClient = useQueryClient()
+  const refresh = async () => {
+    await refreshSite()
+    await queryClient.invalidateQueries({ queryKey: adminKeys.payments('all') }) // the "all buildings" list too
+  }
   const [voiding, setVoiding] = useState<AdminPaymentRow | null>(null)
+  const [query, setQuery] = useState('')
+  const [buildingId, setBuildingId] = useState('')
 
-  if (payments.isPending) return <LoadingBlock />
+  const controls = (
+    <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
+      {sites.length > 1 && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Which buildings">
+          <Button size="sm" variant={allMode ? 'outline' : 'default'} aria-pressed={!allMode} onClick={() => setScope('site')}>
+            This site ({site.name})
+          </Button>
+          <Button size="sm" variant={allMode ? 'default' : 'outline'} aria-pressed={allMode} onClick={() => setScope('all')}>
+            All my buildings ({sites.length})
+          </Button>
+        </div>
+      )}
+      {allMode && (
+        <div className="space-y-1.5">
+          <label htmlFor="payments-building" className="text-sm font-medium">
+            Building
+          </label>
+          <NativeSelect id="payments-building" value={buildingId} onChange={(event) => setBuildingId(event.target.value)}>
+            <option value="">All buildings</option>
+            {sites.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+      )}
+      <div className="min-w-56 flex-1 space-y-1.5">
+        <label htmlFor="payments-search" className="text-sm font-medium">
+          Search
+        </label>
+        <Input
+          id="payments-search"
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Receipt number, payer, unit or building…"
+          className="h-10"
+        />
+      </div>
+    </div>
+  )
+
+  if (payments.isPending)
+    return (
+      <>
+        {controls}
+        <LoadingBlock />
+      </>
+    )
   if (payments.isError) return <ErrorBlock text="Tahsilatlar şu anda yüklenemedi. Lütfen tekrar deneyin." onRetry={() => void payments.refetch()} />
+
+  const shown = payments.data.filter((p) => (!allMode || buildingId === '' || p.siteId === buildingId) && matchesPayment(p, query))
+  const approvedKurus = shown.filter((p) => p.status === 'approved').reduce((sum, p) => sum + p.amountKurus + p.feeKurus, 0)
+  const limit = allMode ? PAYMENT_LIST_LIMIT.all : PAYMENT_LIST_LIMIT.site
 
   return (
     <>
       <ManualPaymentDialog open={manualOpen} onOpenChange={onManualOpenChange} site={site} />
+      {controls}
+      {payments.data.length > 0 && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {shown.length} payment{shown.length === 1 ? '' : 's'} shown · approved total{' '}
+          <span className="font-semibold text-foreground tabular-nums">{formatKurus(approvedKurus)}</span>
+          {payments.data.length >= limit && ` · only the newest ${limit} are listed`}
+        </p>
+      )}
+      {payments.data.length > 0 && shown.length === 0 && (
+        <p role="status" className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">
+          No payment matches the search.
+        </p>
+      )}
       {payments.data.length === 0 && (
         <p role="status" className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">
           Henüz bir tahsilat yok. Sakinler ödeme yaptığında ya da siz “Elle ödeme gir” ile nakit / kart / havale kaydettiğinizde burada görünür.
         </p>
       )}
-      {payments.data.length > 0 && (
+      {shown.length > 0 && (
       <div className="overflow-x-auto rounded-lg border">
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Makbuz</TableHead>
               <TableHead>Tarih</TableHead>
+              <TableHead>Building</TableHead>
               <TableHead>Daire / ödeyen</TableHead>
               <TableHead>Yöntem</TableHead>
               <TableHead className="text-right">Tutar</TableHead>
@@ -47,12 +129,15 @@ function PaymentsContent({ site, manualOpen, onManualOpenChange }: { site: Admin
             </TableRow>
           </TableHeader>
           <TableBody>
-            {payments.data.map((payment) => (
+            {shown.map((payment) => (
               <TableRow key={payment.id} className={payment.status === 'voided' ? 'text-muted-foreground' : undefined}>
                 <TableCell className="whitespace-nowrap font-medium">{payment.receiptNo}</TableCell>
                 <TableCell className="whitespace-nowrap">{formatDateTime(payment.paidAt)}</TableCell>
+                <TableCell className="font-medium">{payment.siteName}</TableCell>
                 <TableCell>
-                  <div>{payment.unitLabel}</div>
+                  <div className="whitespace-nowrap">
+                    {payment.blockName} · {payment.doorNo}
+                  </div>
                   <div className="text-xs text-muted-foreground">{payment.payerName ?? '—'}</div>
                 </TableCell>
                 <TableCell>
