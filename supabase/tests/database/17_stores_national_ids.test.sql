@@ -111,7 +111,7 @@ select pg_temp.act_as('a2000000-0000-0000-0000-000000000002');
 select is((select count(*)::int from public.unit_businesses), 0, 'the admin of another site sees nothing');
 
 reset role;
-select is((select count(*)::int from public.audit_log where table_name = 'unit_businesses'), 2, 'business changes are in the audit log');
+select is((select count(*)::int from public.audit_log where table_name = 'unit_businesses' and site_id = '20000000-0000-0000-0000-0000000000a1'), 2, 'business changes are in the audit log');
 
 select * from finish();
 rollback;

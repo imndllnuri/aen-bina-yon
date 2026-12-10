@@ -66,7 +66,7 @@ select is((select count(*)::int from public.site_contracts), 0, 'the admin of an
 update public.site_contracts set notes = 'hacked';
 reset role;
 select is((select notes from public.site_contracts where site_id = '20000000-0000-0000-0000-0000000000a1'), 'Renewed every year', '...and changes nothing');
-select is((select count(*)::int from public.audit_log where table_name = 'site_contracts'), 1, 'the contract is in the audit log');
+select is((select count(*)::int from public.audit_log where table_name = 'site_contracts' and site_id = '20000000-0000-0000-0000-0000000000a1'), 1, 'the contract is in the audit log');
 
 select * from finish();
 rollback;

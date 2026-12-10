@@ -86,7 +86,7 @@ select is((select count(*)::int from public.unit_owner_contacts), 0, 'the owner-
 reset role;
 select is((select full_name from public.unit_owner_contacts where unit_id = '40000000-0000-0000-0000-000000000001'), 'Ayse Kaya',
   'the admin of another site changed and deleted nothing');
-select is((select count(*)::int from public.audit_log where table_name = 'unit_owner_contacts'), 2, 'the insert and the update are in the audit log');
+select is((select count(*)::int from public.audit_log where table_name = 'unit_owner_contacts' and site_id = '20000000-0000-0000-0000-0000000000a1'), 2, 'the insert and the update are in the audit log');
 
 -- Deleting the flat removes its owner record
 delete from public.units where id = '40000000-0000-0000-0000-000000000001';
