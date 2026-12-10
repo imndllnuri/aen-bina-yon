@@ -7,6 +7,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { site } from '@/config/site'
 import { mapsUrl } from '@/lib/maps'
 import { ContactForm } from './ContactForm'
+import { PageHero } from './PageHero'
 
 function ContactRow({ icon, title, children }: { icon: typeof Phone; title: string; children: ReactNode }) {
   return (
@@ -25,11 +26,12 @@ function ContactRow({ icon, title, children }: { icon: typeof Phone; title: stri
 export function Contact() {
   const tel = `tel:${site.phone.replace(/\s/g, '')}`
   return (
-    <section className="mx-auto max-w-4xl px-4 py-12 sm:py-16">
-      <h1 className="text-2xl font-bold sm:text-3xl">İletişim</h1>
-      <p className="mt-2 max-w-2xl text-muted-foreground">
-        Sorularınız için bize telefonla, WhatsApp ile, e-posta ile ya da aşağıdaki formla ulaşabilirsiniz.
-      </p>
+    <section className="mx-auto max-w-5xl px-4 py-12 sm:py-16">
+      <PageHero
+        eyebrow="Bize ulaşın"
+        title="İletişim"
+        intro="Sorularınız için bize telefonla, WhatsApp ile, e-posta ile ya da aşağıdaki formla ulaşabilirsiniz."
+      />
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2">
         <ContactRow icon={Phone} title="Telefon">
@@ -70,12 +72,12 @@ export function Contact() {
         </div>
       </div>
 
-      <div className="mt-10 max-w-2xl">
+      <div className="glass-strong mt-10 max-w-2xl rounded-3xl p-6 sm:p-8">
         <ContactForm />
       </div>
 
       <div className="mt-10">
-        <Button asChild size="lg" className="h-11 px-5 text-base">
+        <Button asChild size="lg" className="h-11 rounded-full px-6 text-base">
           <Link to="/teklif-al">Teklif Al</Link>
         </Button>
       </div>

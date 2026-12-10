@@ -11,6 +11,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { site } from '@/config/site'
+import { publicPhoto } from './photos'
 import { submitQuoteRequest } from './quote-api'
 import { BUILDING_TYPES, emptyQuoteForm, quoteSchema, toQuoteRow, type QuoteFormValues } from './quote-schema'
 
@@ -93,7 +94,8 @@ export function Quote() {
   return (
     <section className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:py-16 lg:grid-cols-[1fr_20rem]">
       <div>
-        <h1 className="text-2xl font-bold sm:text-3xl">Teklif Al</h1>
+        <p className="text-xs font-semibold tracking-[0.14em] text-gold uppercase">Ücretsiz ve bağlayıcı değil</p>
+        <h1 className="mt-2 text-3xl font-bold sm:text-4xl">Teklif Al</h1>
         <p className="mt-2 max-w-xl text-muted-foreground">
           Binanız için ücretsiz teklif almak istiyorsanız formu doldurun. Size bir iş günü içinde dönüş yapalım.
           <span className="sr-only"> Yıldızlı alanlar zorunludur.</span>
@@ -223,7 +225,15 @@ export function Quote() {
         </Card>
       </div>
 
-      <aside className="space-y-4 lg:pt-14">
+      <aside className="space-y-4 lg:pt-20">
+        <img
+          src={publicPhoto('building-sunset.jpg')}
+          alt="Gün batımında modern cam cepheli binalar"
+          width={540}
+          height={360}
+          loading="lazy"
+          className="hidden aspect-[3/2] w-full rounded-2xl object-cover shadow-lg ring-1 ring-white/40 lg:block"
+        />
         <Card>
           <CardContent className="space-y-3 text-sm">
             <h2 className="font-display text-base font-semibold">Hemen konuşalım</h2>

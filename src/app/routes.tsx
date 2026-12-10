@@ -44,6 +44,7 @@ const RequestDetailPage = lazyPage(() => import('@/features/resident/RequestDeta
 const RequestsPage = lazyPage(() => import('@/features/resident/RequestsPage').then((m) => m.RequestsPage))
 const ThreeDSecurePage = lazyPage(() => import('@/features/resident/ThreeDSecurePage').then((m) => m.ThreeDSecurePage))
 const TransferNoticePage = lazyPage(() => import('@/features/resident/TransferNoticePage').then((m) => m.TransferNoticePage))
+const About = lazyPage(() => import('@/features/public/About').then((m) => m.About))
 const Contact = lazyPage(() => import('@/features/public/Contact').then((m) => m.Contact))
 const ProfilePage = lazyPage(() => import('@/features/profile/ProfilePage').then((m) => m.ProfilePage))
 const Kvkk = lazyPage(() => import('@/features/public/Kvkk').then((m) => m.Kvkk))
@@ -72,6 +73,7 @@ export const routes: RouteObject[] = [
       { path: '/hizmetler', element: page(<Services />) },
       { path: '/hizmetler/:slug', element: page(<ServiceDetail />) },
       { path: '/teklif-al', element: page(<Quote />) },
+      { path: '/hakkimizda', element: page(<About />) },
       { path: '/iletisim', element: page(<Contact />) },
       { path: '/kvkk', element: page(<Kvkk />) },
       { path: '/sss', element: page(<Faq />) },

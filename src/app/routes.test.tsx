@@ -48,6 +48,7 @@ describe('routes', () => {
 
   it.each([
     ['/iletisim', 'İletişim'],
+    ['/hakkimizda', 'Nakışlı Group Bina Yönetim ve Danışmanlık'],
     ['/hizmetler', 'Hizmetlerimiz'],
     ['/teklif-al', 'Teklif Al'],
     ['/kvkk', 'KVKK Aydınlatma Metni'],

@@ -3,19 +3,22 @@ import { Link } from 'react-router'
 import { IconCircle } from '@/components/IconCircle'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { OfferBand, PageHero } from './PageHero'
 import { services } from './services-data'
 
 export function Services() {
   return (
     <section className="mx-auto max-w-6xl px-4 py-12 sm:py-16">
-      <h1 className="text-2xl font-bold sm:text-3xl">Hizmetlerimiz</h1>
-      <p className="mt-2 max-w-2xl text-muted-foreground">
-        Bina ve site yönetiminin tüm işlerini tek çatı altında topluyoruz. Sakinler için kolay, yönetim için düzenli.
-      </p>
+      <PageHero
+        eyebrow="Neler yapıyoruz"
+        title="Hizmetlerimiz"
+        intro="Bina ve site yönetiminin tüm işlerini tek çatı altında topluyoruz. Sakinler için kolay, yönetim için düzenli."
+        photo={{ file: 'building-green.jpg', alt: 'Balkonları bitkilerle kaplı yeşil bir bina', width: 365, height: 547 }}
+      />
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {services.map((service) => (
-          <Card key={service.title}>
+          <Card key={service.title} className="transition-transform hover:-translate-y-0.5">
             <CardHeader>
               <IconCircle icon={service.icon} />
               <CardTitle className="mt-2 text-base">{service.title}</CardTitle>
@@ -38,12 +41,11 @@ export function Services() {
         ))}
       </div>
 
-      <div className="mt-10 flex flex-col items-start gap-3 rounded-xl border bg-card p-6 sm:flex-row sm:items-center sm:justify-between">
-        <p className="font-display text-lg font-semibold">Binanız için ücretsiz teklif alın</p>
-        <Button asChild size="lg" className="h-11 px-5 text-base">
+      <OfferBand>
+        <Button asChild size="lg" className="h-11 rounded-full bg-highlight px-6 text-base text-highlight-foreground hover:bg-highlight/90">
           <Link to="/teklif-al">Teklif Al</Link>
         </Button>
-      </div>
+      </OfferBand>
     </section>
   )
 }

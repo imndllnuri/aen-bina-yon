@@ -4,9 +4,8 @@ import { IconCircle } from '@/components/IconCircle'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { site } from '@/config/site'
+import { publicPhoto as photo } from './photos'
 import { services } from './services-data'
-
-const photo = (file: string) => `${import.meta.env.BASE_URL}images/${file}`
 
 export function Home() {
   // What the page offers follows the card switch: no word about card payment where there is none.

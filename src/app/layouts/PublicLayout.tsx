@@ -12,6 +12,8 @@ import { cn } from '@/lib/utils'
 
 const links = [
   { to: '/hizmetler', label: 'Hizmetler' },
+  { to: '/hakkimizda', label: 'Hakkımızda' },
+  { to: '/sss', label: 'SSS' },
   { to: '/iletisim', label: 'İletişim' },
 ]
 
@@ -64,10 +66,10 @@ export function PublicLayout() {
 
           <div className="ml-auto flex items-center gap-2">
             <ThemeToggle />
-            <Button asChild variant="outline" className="hidden sm:inline-flex">
+            <Button asChild variant="outline" className="glass hidden rounded-full sm:inline-flex">
               <Link to="/teklif-al">Teklif Al</Link>
             </Button>
-            <Button asChild className="hidden sm:inline-flex">
+            <Button asChild className="hidden rounded-full sm:inline-flex">
               <Link to="/giris">Online İşlemler</Link>
             </Button>
 
@@ -112,6 +114,7 @@ export function PublicLayout() {
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-3">
           <div className="space-y-3">
             <BrandLogo />
+            <p className="max-w-xs text-sm font-medium">{site.name}</p>
             <p className="max-w-xs text-sm text-muted-foreground">{site.slogan}</p>
           </div>
 
