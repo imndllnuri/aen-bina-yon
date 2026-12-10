@@ -50,7 +50,7 @@ const optionalPositive = (label: string, max: number, decimals: number) =>
 const optionalText = (max: number) => z.string().trim().max(max, `En fazla ${max} karakter yazabilirsiniz.`)
 
 /** A site (apartment building or housing estate). The name limit is the CHECK of 0001_core.sql. */
-export const siteSchema = z.object({
+const siteFields = {
   name: z.string().trim().min(1, 'Sitenin adını yazın.').max(200, 'En fazla 200 karakter yazabilirsiniz.'),
   il: optionalText(80),
   ilce: optionalText(80),
@@ -70,7 +70,13 @@ export const siteSchema = z.object({
     return n === null || (Number.isFinite(n) && n >= 0 && n <= 9999999999.99 && (v.replace(',', '.').split('.')[1]?.length ?? 0) <= 2)
   }, 'Write the monthly fee as a number, for example 15000 or 15000,50.'),
   contractNotes: optionalText(2000),
-}).superRefine((v, ctx) => {
+}
+
+/** The contract is optional. When any part of it is written, both dates are needed, and the end is not before the start. */
+function checkContract(
+  v: { contractStart: string; contractEnd: string; contractFee: string; contractNotes: string },
+  ctx: z.RefinementCtx,
+) {
   // The contract is optional. When any part of it is written, both dates are needed, and the end is not before the start.
   const written = [v.contractStart, v.contractEnd, v.contractFee.trim(), v.contractNotes.trim()].some((x) => x !== '')
   if (!written) return
@@ -78,8 +84,12 @@ export const siteSchema = z.object({
   if (v.contractEnd === '') ctx.addIssue({ code: 'custom', path: ['contractEnd'], message: 'Choose the end date of the contract.' })
   if (v.contractStart !== '' && v.contractEnd !== '' && v.contractEnd < v.contractStart)
     ctx.addIssue({ code: 'custom', path: ['contractEnd'], message: 'The end date cannot be before the start date.' })
-})
+}
+
+/** A site (apartment building or housing estate). The limits are the CHECKs of 0001 and 0019. */
+export const siteSchema = z.object(siteFields).superRefine(checkContract)
 export type SiteFormValues = z.infer<typeof siteSchema>
+
 
 export const blockSchema = z.object({
   name: z.string().trim().min(1, 'Blok adını yazın.').max(100, 'En fazla 100 karakter yazabilirsiniz.'),
@@ -266,3 +276,34 @@ export const emptyBusinessForm: BusinessFormValues = {
   tradeRegistryNo: '', licenseNo: '', licenseDate: '', phone: '', email: '', website: '', contactName: '', contactPhone: '',
   openingHours: '', startedOn: '', notes: '',
 }
+
+// ---------------------------------------------------------------------------
+// The "Add a building" wizard (step 3 of the building plan)
+// ---------------------------------------------------------------------------
+/** A NEW Kapıcı written in the "Add a building" wizard (a staff member with the caretaker role, migration 0018). */
+export const newKapiciSchema = z.object({
+  fullName: z.string().trim().min(2, 'The full name must be at least 2 characters.').max(200, 'You can write at most 200 characters.'),
+  phone: z.string().trim().refine((v) => v === '' || /^\+?[0-9\s()-]{7,30}$/.test(v), 'Write a valid phone number. Example: 0532 000 00 00'),
+  nationalId: nationalIdField,
+})
+
+/**
+ * The "Add a building" wizard: the site, its contract, and its Kapıcı (staff already in the company, and/or new people).
+ * A big site can have more than one Kapıcı.
+ */
+export const newSiteSchema = z
+  .object({
+    ...siteFields,
+    existingKapici: z.array(z.string()),
+    newKapici: z.array(newKapiciSchema),
+  })
+  .superRefine(checkContract)
+export type NewSiteFormValues = z.input<typeof newSiteSchema>
+export type NewSiteValues = z.output<typeof newSiteSchema>
+
+/** The fields of each wizard step (checked before "Next"). */
+export const NEW_SITE_STEPS = [
+  { title: 'Building', fields: ['name', 'il', 'ilce', 'neighbourhood', 'postalCode', 'street', 'buildingNo', 'address', 'floorCount', 'yearBuilt'] },
+  { title: 'Contract', fields: ['contractStart', 'contractEnd', 'contractFee', 'contractNotes'] },
+  { title: 'Kapıcı', fields: ['existingKapici', 'newKapici'] },
+] as const

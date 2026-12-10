@@ -15,6 +15,14 @@ const api = vi.hoisted(() => ({
 vi.mock('./api', async (importOriginal) => ({ ...(await importOriginal<typeof import('./api')>()), ...api }))
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
 vi.mock('sonner', () => ({ toast }))
+const staffApi = vi.hoisted(() => ({ fetchStaff: vi.fn(), createStaff: vi.fn(), saveAssignments: vi.fn() }))
+vi.mock('@/features/staff/api', () => staffApi)
+
+/** The new-site wizard: "Next" through the steps, then "Kaydet" on the last one. */
+async function finish(user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement) {
+  while (within(dialog).queryByRole('button', { name: 'Next' })) await user.click(within(dialog).getByRole('button', { name: 'Next' }))
+  await user.click(await within(dialog).findByRole('button', { name: 'Kaydet' }))
+}
 
 const company = { id: 'c1', name: 'Örnek Yönetim' }
 const gunes = { id: 's1', name: 'Güneş Sitesi', companyId: 'c1', il: 'Kayseri', ilce: 'Melikgazi', address: 'Lale Sok. 3' }
@@ -44,6 +52,10 @@ beforeEach(() => {
   api.fetchSiteContracts.mockResolvedValue(new Map())
   api.saveSiteContract.mockResolvedValue(undefined)
   api.deleteSiteContract.mockResolvedValue(undefined)
+  for (const fn of Object.values(staffApi)) fn.mockReset()
+  staffApi.fetchStaff.mockResolvedValue([])
+  staffApi.createStaff.mockResolvedValue('st-new')
+  staffApi.saveAssignments.mockResolvedValue(undefined)
 })
 
 describe('a company owner with no site yet', () => {
@@ -63,7 +75,7 @@ describe('a company owner with no site yet', () => {
     await user.type(within(dialog).getByLabelText(/Site adı/), '  Güneş Sitesi ')
     await user.type(within(dialog).getByLabelText('İl'), 'Kayseri')
     api.fetchAdminSites.mockResolvedValue([gunes])
-    await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }))
+    await finish(user, dialog)
     expect(await screen.findByText('page content')).toBeInTheDocument()
     expect(api.createSite).toHaveBeenCalledWith('c1', { name: 'Güneş Sitesi', il: 'Kayseri', ilce: null, address: null, ...NO_FACTS })
     expect(toast.success).toHaveBeenCalledWith('Site eklendi.')
@@ -75,8 +87,9 @@ describe('a company owner with no site yet', () => {
     await user.click(await screen.findByRole('button', { name: 'Site ekle' }))
     const dialog = await screen.findByRole('dialog', { name: 'Site ekle' })
     await user.type(within(dialog).getByLabelText(/Site adı/), '   ')
-    await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }))
-    expect(await within(dialog).findByText('Sitenin adını yazın.')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }))
+    expect(await within(dialog).findByText('Sitenin adını yazın.')).toBeInTheDocument() // the wizard stays on step 1
+    expect(within(dialog).getByLabelText(/Site adı/)).toBeInTheDocument()
     expect(api.createSite).not.toHaveBeenCalled()
   })
 
@@ -87,7 +100,7 @@ describe('a company owner with no site yet', () => {
     await user.click(await screen.findByRole('button', { name: 'Site ekle' }))
     const dialog = await screen.findByRole('dialog', { name: 'Site ekle' })
     await user.type(within(dialog).getByLabelText(/Site adı/), 'Güneş Sitesi')
-    await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }))
+    await finish(user, dialog)
     expect(await within(dialog).findByText('Bu işlem için yetkiniz yok.')).toBeInTheDocument()
     expect(toast.success).not.toHaveBeenCalled()
   })
@@ -100,7 +113,7 @@ describe('a company owner with no site yet', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Site ekle' })
     await user.selectOptions(within(dialog).getByLabelText(/Firma/), 'c2')
     await user.type(within(dialog).getByLabelText(/Site adı/), 'Yıldız')
-    await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }))
+    await finish(user, dialog)
     await waitFor(() => expect(api.createSite).toHaveBeenCalledWith('c2', expect.objectContaining({ name: 'Yıldız' })))
   })
 })
@@ -162,7 +175,7 @@ describe('Siteler with sites', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Site ekle' })
     await user.type(within(dialog).getByLabelText(/Site adı/), 'Zeytin')
     api.fetchAdminSites.mockResolvedValue([ay, gunes, { id: 's-new', name: 'Zeytin', companyId: 'c1' }])
-    await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }))
+    await finish(user, dialog)
     await waitFor(() => expect(localStorage.getItem('aen-admin-site')).toBe('s-new'))
   })
 })
@@ -170,32 +183,38 @@ describe('Siteler with sites', () => {
 describe('building facts and the management contract (0019)', () => {
   const contract = { siteId: 's1', startDate: '2026-01-01', endDate: '2099-12-31', monthlyFee: 15000, notes: 'Yearly' }
 
-  it('saves the building facts and the contract of a new site', async () => {
+  it('saves the building facts and the contract of a new site (wizard steps 1 and 2)', async () => {
     api.fetchAdminSites.mockResolvedValue([gunes])
     const user = userEvent.setup()
     open()
     await user.click(await screen.findByRole('button', { name: 'Site ekle' }))
     const dialog = await screen.findByRole('dialog', { name: 'Site ekle' })
+    expect(within(dialog).getByRole('list', { name: 'Steps' })).toHaveTextContent('Building→2Contract→3Kapıcı')
     await user.type(within(dialog).getByLabelText(/Site adı/), 'Deniz Apartmanı')
     await user.type(within(dialog).getByLabelText(/Street/), 'Cemal Gürsel Cd.')
     await user.type(within(dialog).getByLabelText(/Building number/), '12/A')
     await user.type(within(dialog).getByLabelText(/Postal code/), '355')
     await user.type(within(dialog).getByLabelText(/Number of floors/), '8')
-    await user.type(within(dialog).getByLabelText(/Monthly fee/), '15000,50')
-    await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }))
     expect(await within(dialog).findByText('The postal code has 5 digits.')).toBeInTheDocument()
     await user.type(within(dialog).getByLabelText(/Postal code/), '90')
-    await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }))
-    // a fee alone is a contract without dates
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }))
+
+    // step 2: a fee alone is a contract without dates
+    await user.type(await within(dialog).findByLabelText(/Monthly fee/), '15000,50')
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }))
     expect(await within(dialog).findByText('Choose the start date of the contract.')).toBeInTheDocument()
     expect(within(dialog).getByText('Choose the end date of the contract.')).toBeInTheDocument()
     await user.type(within(dialog).getByLabelText(/Start date/), '2026-06-01')
     await user.type(within(dialog).getByLabelText(/End date/), '2026-05-31')
-    await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }))
     expect(await within(dialog).findByText('The end date cannot be before the start date.')).toBeInTheDocument()
     await user.clear(within(dialog).getByLabelText(/End date/))
     await user.type(within(dialog).getByLabelText(/End date/), '2027-05-31')
-    await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }))
+    // Back keeps what was typed
+    await user.click(within(dialog).getByRole('button', { name: 'Back' }))
+    expect(within(dialog).getByLabelText(/Building number/)).toHaveValue('12/A')
+    await finish(user, dialog)
 
     await waitFor(() => expect(api.saveSiteContract).toHaveBeenCalledWith('s-new', { start_date: '2026-06-01', end_date: '2027-05-31', monthly_fee: 15000.5, notes: null }))
     expect(api.createSite).toHaveBeenCalledWith('c1', {
@@ -231,5 +250,93 @@ describe('building facts and the management contract (0019)', () => {
     for (const label of [/Start date/, /End date/, /Monthly fee/, /Contract notes/]) await user.clear(within(dialog).getByLabelText(label))
     await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }))
     await waitFor(() => expect(api.deleteSiteContract).toHaveBeenCalledWith('s1'))
+  })
+})
+
+describe('the Kapıcı of a new site (wizard step 3)', () => {
+  const ali = { id: 'st1', fullName: 'Ali Kaya', phone: null, email: null, nationalId: null, notes: null, isActive: true, assignments: [{ id: 'a1', siteId: 's1', role: 'caretaker', startDate: null }] }
+  const veli = { id: 'st2', fullName: 'Veli Bey', phone: null, email: null, nationalId: null, notes: null, isActive: true, assignments: [] }
+  const ASSIGN = { remove: [], change: [], add: [{ siteId: 's-new', role: 'caretaker', startDate: null }] }
+
+  async function toKapiciStep(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: 'Site ekle' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Site ekle' })
+    await user.type(within(dialog).getByLabelText(/Site adı/), 'Deniz Apartmanı')
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }))
+    await user.click(await within(dialog).findByRole('button', { name: 'Next' }))
+    await within(dialog).findByRole('button', { name: 'Kaydet' })
+    return dialog
+  }
+
+  it('gives the new site existing staff and new people as Kapıcı (more than one)', async () => {
+    api.fetchAdminSites.mockResolvedValue([gunes])
+    staffApi.fetchStaff.mockResolvedValue([ali, veli])
+    const user = userEvent.setup()
+    open()
+    const dialog = await toKapiciStep(user)
+    expect(staffApi.fetchStaff).toHaveBeenCalledWith('c1')
+    expect(within(dialog).getByText(/now: Caretaker \(Kapıcı\)/)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('checkbox', { name: /Ali Kaya/ }))
+    await user.click(within(dialog).getByRole('button', { name: /Add a new Kapıcı/ }))
+    await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }))
+    expect(await within(dialog).findByText('The full name must be at least 2 characters.')).toBeInTheDocument()
+    expect(api.createSite).not.toHaveBeenCalled()
+    await user.type(within(dialog).getByRole('textbox', { name: /Full name/ }), 'Mehmet Yeni')
+    await user.type(within(dialog).getByRole('textbox', { name: /National ID/ }), '10000000146')
+    await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }))
+
+    await waitFor(() => expect(staffApi.saveAssignments).toHaveBeenCalledTimes(2))
+    expect(staffApi.saveAssignments).toHaveBeenCalledWith('st1', ASSIGN)
+    expect(staffApi.createStaff).toHaveBeenCalledWith('c1', { fullName: 'Mehmet Yeni', phone: null, email: null, nationalId: '10000000146', notes: null, isActive: true })
+    expect(staffApi.saveAssignments).toHaveBeenCalledWith('st-new', ASSIGN)
+    expect(api.createSite.mock.invocationCallOrder[0]).toBeLessThan(staffApi.createStaff.mock.invocationCallOrder[0])
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Site eklendi.'))
+  })
+
+  it('a site can be added with no Kapıcı', async () => {
+    api.fetchAdminSites.mockResolvedValue([gunes])
+    const user = userEvent.setup()
+    open()
+    const dialog = await toKapiciStep(user)
+    expect(within(dialog).getByText('No staff yet.')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Site eklendi.'))
+    expect(staffApi.saveAssignments).not.toHaveBeenCalled()
+  })
+
+  it('a Kapıcı that fails does not lose the site: it is named, and the rest are saved', async () => {
+    api.fetchAdminSites.mockResolvedValue([gunes])
+    staffApi.fetchStaff.mockResolvedValue([ali, veli])
+    staffApi.saveAssignments.mockImplementation(async (id: string) => {
+      if (id === 'st1') throw { code: '42501' }
+    })
+    const user = userEvent.setup()
+    open()
+    const dialog = await toKapiciStep(user)
+    await user.click(within(dialog).getByRole('checkbox', { name: /Ali Kaya/ }))
+    await user.click(within(dialog).getByRole('checkbox', { name: /Veli Bey/ }))
+    await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('The site was added, but these Kapıcı were not saved: Ali Kaya. Add them on the Staff page.'))
+    expect(staffApi.saveAssignments).toHaveBeenCalledWith('st2', ASSIGN)
+    expect(api.createSite).toHaveBeenCalledTimes(1)
+  })
+
+  it('when the contract fails after the site was made, Save again does NOT add the site twice', async () => {
+    api.fetchAdminSites.mockResolvedValue([gunes])
+    api.saveSiteContract.mockRejectedValueOnce({ code: 'XX000' })
+    const user = userEvent.setup()
+    open()
+    await user.click(await screen.findByRole('button', { name: 'Site ekle' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Site ekle' })
+    await user.type(within(dialog).getByLabelText(/Site adı/), 'Deniz Apartmanı')
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }))
+    await user.type(await within(dialog).findByLabelText(/Start date/), '2026-01-01')
+    await user.type(within(dialog).getByLabelText(/End date/), '2026-12-31')
+    await finish(user, dialog)
+    expect(await within(dialog).findByText(/kaydedilemedi/)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }))
+    await waitFor(() => expect(api.saveSiteContract).toHaveBeenCalledTimes(2))
+    expect(api.createSite).toHaveBeenCalledTimes(1)
+    expect(api.updateSite).toHaveBeenCalledWith('s-new', expect.objectContaining({ name: 'Deniz Apartmanı' }))
   })
 })
