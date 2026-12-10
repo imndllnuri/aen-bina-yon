@@ -8,7 +8,10 @@ import { SitesPage } from './SitesPage'
 /** Any admin page that needs a site. */
 const NeedsSite = () => <SiteGate title="Genel Bakış">{() => <p>page content</p>}</SiteGate>
 
-const api = vi.hoisted(() => ({ fetchAdminSites: vi.fn(), fetchOwnedCompanies: vi.fn(), createSite: vi.fn(), updateSite: vi.fn() }))
+const api = vi.hoisted(() => ({
+  fetchAdminSites: vi.fn(), fetchOwnedCompanies: vi.fn(), createSite: vi.fn(), updateSite: vi.fn(),
+  fetchSiteContracts: vi.fn(), saveSiteContract: vi.fn(), deleteSiteContract: vi.fn(),
+}))
 vi.mock('./api', async (importOriginal) => ({ ...(await importOriginal<typeof import('./api')>()), ...api }))
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
 vi.mock('sonner', () => ({ toast }))
@@ -16,6 +19,9 @@ vi.mock('sonner', () => ({ toast }))
 const company = { id: 'c1', name: 'Örnek Yönetim' }
 const gunes = { id: 's1', name: 'Güneş Sitesi', companyId: 'c1', il: 'Kayseri', ilce: 'Melikgazi', address: 'Lale Sok. 3' }
 const ay = { id: 's2', name: 'Ay Apartmanı', companyId: 'c1', il: null, ilce: null, address: null }
+
+/** The building facts of migration 0019, all empty. */
+const NO_FACTS = { neighbourhood: null, street: null, building_no: null, postal_code: null, floor_count: null, year_built: null }
 
 const routes = [
   { path: '/yonetim/siteler', element: <SitesPage /> },
@@ -35,6 +41,9 @@ beforeEach(() => {
   api.fetchOwnedCompanies.mockResolvedValue([company])
   api.createSite.mockResolvedValue('s-new')
   api.updateSite.mockResolvedValue(undefined)
+  api.fetchSiteContracts.mockResolvedValue(new Map())
+  api.saveSiteContract.mockResolvedValue(undefined)
+  api.deleteSiteContract.mockResolvedValue(undefined)
 })
 
 describe('a company owner with no site yet', () => {
@@ -56,7 +65,7 @@ describe('a company owner with no site yet', () => {
     api.fetchAdminSites.mockResolvedValue([gunes])
     await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }))
     expect(await screen.findByText('page content')).toBeInTheDocument()
-    expect(api.createSite).toHaveBeenCalledWith('c1', { name: 'Güneş Sitesi', il: 'Kayseri', ilce: null, address: null })
+    expect(api.createSite).toHaveBeenCalledWith('c1', { name: 'Güneş Sitesi', il: 'Kayseri', ilce: null, address: null, ...NO_FACTS })
     expect(toast.success).toHaveBeenCalledWith('Site eklendi.')
   })
 
@@ -142,7 +151,7 @@ describe('Siteler with sites', () => {
     expect(within(dialog).getByLabelText('İlçe')).toHaveValue('Melikgazi')
     await user.clear(within(dialog).getByLabelText('Adres'))
     await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }))
-    await waitFor(() => expect(api.updateSite).toHaveBeenCalledWith('s1', { name: 'Güneş Sitesi', il: 'Kayseri', ilce: 'Melikgazi', address: null }))
+    await waitFor(() => expect(api.updateSite).toHaveBeenCalledWith('s1', { name: 'Güneş Sitesi', il: 'Kayseri', ilce: 'Melikgazi', address: null, ...NO_FACTS }))
     expect(api.createSite).not.toHaveBeenCalled()
   })
 
@@ -155,5 +164,72 @@ describe('Siteler with sites', () => {
     api.fetchAdminSites.mockResolvedValue([ay, gunes, { id: 's-new', name: 'Zeytin', companyId: 'c1' }])
     await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }))
     await waitFor(() => expect(localStorage.getItem('aen-admin-site')).toBe('s-new'))
+  })
+})
+
+describe('building facts and the management contract (0019)', () => {
+  const contract = { siteId: 's1', startDate: '2026-01-01', endDate: '2099-12-31', monthlyFee: 15000, notes: 'Yearly' }
+
+  it('saves the building facts and the contract of a new site', async () => {
+    api.fetchAdminSites.mockResolvedValue([gunes])
+    const user = userEvent.setup()
+    open()
+    await user.click(await screen.findByRole('button', { name: 'Site ekle' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Site ekle' })
+    await user.type(within(dialog).getByLabelText(/Site adı/), 'Deniz Apartmanı')
+    await user.type(within(dialog).getByLabelText(/Street/), 'Cemal Gürsel Cd.')
+    await user.type(within(dialog).getByLabelText(/Building number/), '12/A')
+    await user.type(within(dialog).getByLabelText(/Postal code/), '355')
+    await user.type(within(dialog).getByLabelText(/Number of floors/), '8')
+    await user.type(within(dialog).getByLabelText(/Monthly fee/), '15000,50')
+    await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }))
+    expect(await within(dialog).findByText('The postal code has 5 digits.')).toBeInTheDocument()
+    await user.type(within(dialog).getByLabelText(/Postal code/), '90')
+    await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }))
+    // a fee alone is a contract without dates
+    expect(await within(dialog).findByText('Choose the start date of the contract.')).toBeInTheDocument()
+    expect(within(dialog).getByText('Choose the end date of the contract.')).toBeInTheDocument()
+    await user.type(within(dialog).getByLabelText(/Start date/), '2026-06-01')
+    await user.type(within(dialog).getByLabelText(/End date/), '2026-05-31')
+    await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }))
+    expect(await within(dialog).findByText('The end date cannot be before the start date.')).toBeInTheDocument()
+    await user.clear(within(dialog).getByLabelText(/End date/))
+    await user.type(within(dialog).getByLabelText(/End date/), '2027-05-31')
+    await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }))
+
+    await waitFor(() => expect(api.saveSiteContract).toHaveBeenCalledWith('s-new', { start_date: '2026-06-01', end_date: '2027-05-31', monthly_fee: 15000.5, notes: null }))
+    expect(api.createSite).toHaveBeenCalledWith('c1', {
+      name: 'Deniz Apartmanı', il: null, ilce: null, address: null, ...NO_FACTS, street: 'Cemal Gürsel Cd.', building_no: '12/A', postal_code: '35590', floor_count: 8,
+    })
+    expect(api.createSite.mock.invocationCallOrder[0]).toBeLessThan(api.saveSiteContract.mock.invocationCallOrder[0])
+  })
+
+  it('a site without contract fields saves no contract', async () => {
+    api.fetchAdminSites.mockResolvedValue([gunes])
+    const user = userEvent.setup()
+    open()
+    await user.click(await screen.findByRole('button', { name: 'Güneş Sitesi düzenle' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Kaydet' }))
+    await waitFor(() => expect(api.updateSite).toHaveBeenCalled())
+    expect(api.saveSiteContract).not.toHaveBeenCalled()
+    expect(api.deleteSiteContract).not.toHaveBeenCalled()
+  })
+
+  it('shows the address, the facts and the contract status on the card; emptying the contract removes it', async () => {
+    api.fetchAdminSites.mockResolvedValue([{ ...gunes, street: 'Lale Sk.', buildingNo: '3', postalCode: '38000', neighbourhood: 'Gevhernesibe', floorCount: 5, yearBuilt: 1998 }])
+    api.fetchSiteContracts.mockResolvedValue(new Map([['s1', contract]]))
+    const user = userEvent.setup()
+    open()
+    expect(await screen.findByText('Lale Sk. No: 3, Gevhernesibe, 38000 Melikgazi / Kayseri')).toBeInTheDocument()
+    expect(screen.getByText('5 floors · built 1998')).toBeInTheDocument()
+    expect(await screen.findByText('Contract active')).toBeInTheDocument()
+    expect(screen.getByText(/01\.01\.2026 – 31\.12\.2099/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Güneş Sitesi düzenle' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByLabelText(/Monthly fee/)).toHaveValue('15000')
+    for (const label of [/Start date/, /End date/, /Monthly fee/, /Contract notes/]) await user.clear(within(dialog).getByLabelText(label))
+    await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }))
+    await waitFor(() => expect(api.deleteSiteContract).toHaveBeenCalledWith('s1'))
   })
 })

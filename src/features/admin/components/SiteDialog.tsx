@@ -9,8 +9,10 @@ import { FormError } from '@/components/StateBlocks'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { createSite, updateSite, type AdminSite, type OwnedCompany, type SiteInput } from '../api'
+import { Textarea } from '@/components/ui/textarea'
+import { createSite, deleteSiteContract, saveSiteContract, updateSite, type AdminSite, type OwnedCompany, type SiteContract } from '../api'
 import { siteSchema, type SiteFormValues } from '../lib/schemas'
+import { siteFormDefaults, toContractInput, toSiteInput } from '../lib/sites'
 
 interface SiteDialogProps {
   open: boolean
@@ -19,11 +21,11 @@ interface SiteDialogProps {
   companies?: OwnedCompany[]
   /** Edit this site instead of adding one. */
   site?: AdminSite
+  /** The saved management contract of the site (migration 0019), when there is one. */
+  contract?: SiteContract
   /** Called after the database saved it, with the id of the site. */
   onSaved: (siteId: string) => Promise<void>
 }
-
-const toInput = (v: SiteFormValues): SiteInput => ({ name: v.name, il: v.il || null, ilce: v.ilce || null, address: v.address || null })
 
 function siteError(error: unknown): string {
   const { code } = (error ?? {}) as { code?: string }
@@ -35,7 +37,7 @@ function siteError(error: unknown): string {
 export function SiteDialog(props: SiteDialogProps) {
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl">
         {/* The form only exists while the dialog is open, so it starts fresh every time. */}
         <SiteForm {...props} />
       </DialogContent>
@@ -43,7 +45,7 @@ export function SiteDialog(props: SiteDialogProps) {
   )
 }
 
-function SiteForm({ onOpenChange, companies = [], site, onSaved }: SiteDialogProps) {
+function SiteForm({ onOpenChange, companies = [], site, contract, onSaved }: SiteDialogProps) {
   const [error, setError] = useState<string | null>(null)
   const [companyId, setCompanyId] = useState(companies[0]?.id ?? '')
   const {
@@ -52,7 +54,7 @@ function SiteForm({ onOpenChange, companies = [], site, onSaved }: SiteDialogPro
     formState: { errors, isSubmitting },
   } = useForm<SiteFormValues>({
     resolver: zodResolver(siteSchema),
-    defaultValues: { name: site?.name ?? '', il: site?.il ?? '', ilce: site?.ilce ?? '', address: site?.address ?? '' },
+    defaultValues: siteFormDefaults(site, contract),
   })
 
   const onSubmit = async (values: SiteFormValues) => {
@@ -60,11 +62,15 @@ function SiteForm({ onOpenChange, companies = [], site, onSaved }: SiteDialogPro
     try {
       let id: string
       if (site) {
-        await updateSite(site.id, toInput(values))
+        await updateSite(site.id, toSiteInput(values))
         id = site.id
       } else {
-        id = await createSite(companyId, toInput(values))
+        id = await createSite(companyId, toSiteInput(values))
       }
+      // The contract lives in its own table (admins only). All contract fields empty = no contract.
+      const contractInput = toContractInput(values)
+      if (contractInput) await saveSiteContract(id, contractInput)
+      else if (contract) await deleteSiteContract(id)
       await onSaved(id)
       toast.success(site ? 'Site bilgileri güncellendi.' : 'Site eklendi.')
       onOpenChange(false)
@@ -104,9 +110,54 @@ function SiteForm({ onOpenChange, companies = [], site, onSaved }: SiteDialogPro
             {(props) => <Input {...props} {...register('ilce')} maxLength={80} />}
           </FormField>
         </div>
-        <FormField id="site-address" label="Adres" error={errors.address?.message}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField id="site-neighbourhood" label="Neighbourhood (Mahalle)" error={errors.neighbourhood?.message}>
+            {(props) => <Input {...props} {...register('neighbourhood')} maxLength={100} />}
+          </FormField>
+          <FormField id="site-postal" label="Postal code" error={errors.postalCode?.message}>
+            {(props) => <Input {...props} {...register('postalCode')} inputMode="numeric" maxLength={5} placeholder="35590" />}
+          </FormField>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-[1fr_10rem]">
+          <FormField id="site-street" label="Street (Cadde / Sokak)" error={errors.street?.message}>
+            {(props) => <Input {...props} {...register('street')} maxLength={200} />}
+          </FormField>
+          <FormField id="site-building-no" label="Building number" error={errors.buildingNo?.message}>
+            {(props) => <Input {...props} {...register('buildingNo')} maxLength={20} placeholder="12/A" />}
+          </FormField>
+        </div>
+        <FormField id="site-address" label="Adres" error={errors.address?.message} hint="Anything else about the address (directions, a second entrance…).">
           {(props) => <Input {...props} {...register('address')} maxLength={300} />}
         </FormField>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField id="site-floors" label="Number of floors" error={errors.floorCount?.message}>
+            {(props) => <Input {...props} {...register('floorCount')} inputMode="numeric" maxLength={3} />}
+          </FormField>
+          <FormField id="site-year" label="Year built" error={errors.yearBuilt?.message}>
+            {(props) => <Input {...props} {...register('yearBuilt')} inputMode="numeric" maxLength={4} placeholder="1998" />}
+          </FormField>
+        </div>
+
+        <fieldset className="space-y-4 rounded-lg border p-4">
+          <legend className="px-1 text-sm font-semibold">Management contract</legend>
+          <p className="text-sm text-muted-foreground">
+            Your contract with this building. Optional; when you fill it in, both dates are needed. Only admins can see it, never the residents.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField id="site-contract-start" label="Start date" error={errors.contractStart?.message}>
+              {(props) => <Input {...props} {...register('contractStart')} type="date" className="h-10" />}
+            </FormField>
+            <FormField id="site-contract-end" label="End date" error={errors.contractEnd?.message} hint="The last day of the contract.">
+              {(props) => <Input {...props} {...register('contractEnd')} type="date" className="h-10" />}
+            </FormField>
+          </div>
+          <FormField id="site-contract-fee" label="Monthly fee (TL)" error={errors.contractFee?.message}>
+            {(props) => <Input {...props} {...register('contractFee')} inputMode="decimal" placeholder="15000" className="h-10 sm:w-48" />}
+          </FormField>
+          <FormField id="site-contract-notes" label="Contract notes" error={errors.contractNotes?.message}>
+            {(props) => <Textarea {...props} {...register('contractNotes')} rows={2} />}
+          </FormField>
+        </fieldset>
         <FormError message={error} />
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

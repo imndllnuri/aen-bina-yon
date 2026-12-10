@@ -19,6 +19,7 @@ export const TABLE_LABEL: Record<string, string> = {
   unit_businesses: 'Store details',
   staff_members: 'Staff member',
   staff_assignments: 'Staff site and role',
+  site_contracts: 'Management contract',
   announcements: 'Duyuru',
   requests: 'Talep',
   site_members: 'Yönetici',
@@ -43,7 +44,7 @@ const FIELD_LABEL: Record<string, string> = {
   karar_no: 'Karar no', karar_date: 'Karar tarihi', created_by: 'Oluşturan', created_at: 'Oluşturulma', site_id: 'Site', company_id: 'Firma', batch_id: 'Toplu işlem',
   charge_type_id: 'Borç türü', recurring_plan_id: 'Aylık plan', day_of_month: 'Ayın günü', target: 'Hedef', note: 'Not', file_path: 'Dosya', payment_id: 'Ödeme',
   person: 'Kişi', type_: 'Tür', resend_count: 'Yeniden gönderim', last_resent_at: 'Son yeniden gönderim', rated_at: 'Puan zamanı', installments: 'Taksit', logo_url: 'Logo',
-  il: 'İl', ilce: 'İlçe', full_name: 'Full name', national_id: 'National ID', business_name: 'Business name', is_active: 'Active',
+  il: 'İl', ilce: 'İlçe', full_name: 'Full name', national_id: 'National ID', monthly_fee: 'Monthly fee', building_no: 'Building number', postal_code: 'Postal code', business_name: 'Business name', is_active: 'Active',
 }
 export const fieldLabel = (key: string) => FIELD_LABEL[key] ?? key
 
@@ -114,6 +115,8 @@ export function summarize(row: AuditLike): string {
       return str(d.business_name)
     case 'staff_assignments':
       return str(d.role)
+    case 'site_contracts':
+      return [str(d.start_date) ? formatDate(str(d.start_date)) : '', str(d.end_date) ? formatDate(str(d.end_date)) : ''].filter(Boolean).join(' – ')
     case 'announcements':
     case 'requests':
       return str(d.title)

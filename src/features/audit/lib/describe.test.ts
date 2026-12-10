@@ -5,8 +5,9 @@ const row = (over: Partial<AuditLike>): AuditLike => ({ table: 'payments', actio
 const plain = (s: string) => s.replace(/\u00a0/g, ' ')
 
 describe('names', () => {
-  it('names every audited table (eighteen of them)', () => {
-    expect(Object.keys(TABLE_LABEL)).toHaveLength(18)
+  it('names every audited table (nineteen of them)', () => {
+    expect(Object.keys(TABLE_LABEL)).toHaveLength(19)
+    expect(tableLabel('site_contracts')).toBe('Management contract')
     expect(tableLabel('staff_members')).toBe('Staff member')
     expect(tableLabel('unit_owner_contacts')).toBe('Flat owner details')
     expect(tableLabel('payments')).toBe('Ödeme')
@@ -19,6 +20,7 @@ describe('names', () => {
     expect(summarize(row({ table: 'company_owners', newData: { person: 'Olcay Sahip' } }))).toBe('Olcay Sahip')
     expect(summarize(row({ table: 'unit_owner_contacts', newData: { full_name: 'Mehmet Owner', address: '5 Sea Road' } }))).toBe('Mehmet Owner')
     expect(summarize(row({ table: 'unit_businesses', newData: { business_name: 'Sea Market' } }))).toBe('Sea Market')
+    expect(summarize(row({ table: 'site_contracts', newData: { start_date: '2026-01-01', end_date: '2026-12-31' } }))).toBe('01.01.2026 – 31.12.2026')
     expect(summarize(row({ table: 'staff_members', newData: { full_name: 'Ali Kaya', national_id: '*********46' } }))).toBe('Ali Kaya')
   })
   it('shows a table or field this version does not know as it is', () => {

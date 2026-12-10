@@ -595,6 +595,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"site_contracts": {
+                  Row: {
+                    "created_at": string,"end_date": string,"id": string,"monthly_fee": number | null,"notes": string | null,"site_id": string,"start_date": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"end_date": string,"id"?: string,"monthly_fee"?: number | null,"notes"?: string | null,"site_id": string,"start_date": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"end_date"?: string,"id"?: string,"monthly_fee"?: number | null,"notes"?: string | null,"site_id"?: string,"start_date"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "site_contracts_site_id_fkey"
+      columns: ["site_id"]
+isOneToOne: true
+      referencedRelation: "sites"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"site_members": {
                   Row: {
                     "created_at": string,"profile_id": string,"role": string,"site_id": string
@@ -623,14 +643,14 @@ isOneToOne: false
                   ]
                 },"sites": {
                   Row: {
-                    "address": string | null,"company_id": string,"created_at": string,"id": string,"il": string | null,"ilce": string | null,"name": string,"updated_at": string
+                    "address": string | null,"building_no": string | null,"company_id": string,"created_at": string,"floor_count": number | null,"id": string,"il": string | null,"ilce": string | null,"name": string,"neighbourhood": string | null,"postal_code": string | null,"street": string | null,"updated_at": string,"year_built": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string | null,"company_id": string,"created_at"?: string,"id"?: string,"il"?: string | null,"ilce"?: string | null,"name": string,"updated_at"?: string
+                    "address"?: string | null,"building_no"?: string | null,"company_id": string,"created_at"?: string,"floor_count"?: number | null,"id"?: string,"il"?: string | null,"ilce"?: string | null,"name": string,"neighbourhood"?: string | null,"postal_code"?: string | null,"street"?: string | null,"updated_at"?: string,"year_built"?: number | null
                   }
                   Update: {
-                    "address"?: string | null,"company_id"?: string,"created_at"?: string,"id"?: string,"il"?: string | null,"ilce"?: string | null,"name"?: string,"updated_at"?: string
+                    "address"?: string | null,"building_no"?: string | null,"company_id"?: string,"created_at"?: string,"floor_count"?: number | null,"id"?: string,"il"?: string | null,"ilce"?: string | null,"name"?: string,"neighbourhood"?: string | null,"postal_code"?: string | null,"street"?: string | null,"updated_at"?: string,"year_built"?: number | null
                   }
                   Relationships: [
                     {

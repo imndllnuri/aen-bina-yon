@@ -23,18 +23,38 @@ export interface AdminSite {
   address?: string | null
   il?: string | null
   ilce?: string | null
+  /** Building facts (migration 0019) */
+  neighbourhood?: string | null
+  street?: string | null
+  buildingNo?: string | null
+  postalCode?: string | null
+  floorCount?: number | null
+  yearBuilt?: number | null
 }
 
 /** The sites this person ADMINISTERS. (The sites table also lists sibling sites of the company.) */
 export async function fetchAdminSites(userId: string): Promise<AdminSite[]> {
   const { data, error } = await client()
     .from('site_members')
-    .select('role, sites!inner(id, name, company_id, address, il, ilce)')
+    .select('role, sites!inner(id, name, company_id, address, il, ilce, neighbourhood, street, building_no, postal_code, floor_count, year_built)')
     .eq('profile_id', userId)
     .eq('role', 'admin')
   if (error) throw error
   return data
-    .map((row) => ({ id: row.sites.id, name: row.sites.name, companyId: row.sites.company_id, address: row.sites.address, il: row.sites.il, ilce: row.sites.ilce }))
+    .map(({ sites: s }) => ({
+      id: s.id,
+      name: s.name,
+      companyId: s.company_id,
+      address: s.address,
+      il: s.il,
+      ilce: s.ilce,
+      neighbourhood: s.neighbourhood,
+      street: s.street,
+      buildingNo: s.building_no,
+      postalCode: s.postal_code,
+      floorCount: s.floor_count,
+      yearBuilt: s.year_built,
+    }))
     .sort((a, b) => a.name.localeCompare(b.name, 'tr'))
 }
 
@@ -55,6 +75,12 @@ export interface SiteInput {
   address: string | null
   il: string | null
   ilce: string | null
+  neighbourhood: string | null
+  street: string | null
+  building_no: string | null
+  postal_code: string | null
+  floor_count: number | null
+  year_built: number | null
 }
 
 /** Adds a site. The database lets only an owner do it and makes the owner its admin. */
@@ -71,6 +97,46 @@ export async function createSite(companyId: string, input: SiteInput): Promise<s
 /** Changes a site. Row security silently skips a site the person does not administer, so one row must come back. */
 export async function updateSite(siteId: string, input: SiteInput): Promise<void> {
   const { error } = await client().from('sites').update(input).eq('id', siteId).select('id').single()
+  if (error) throw error
+}
+
+// ---------------------------------------------------------------------------
+// The management contract of a site (migration 0019). Admins of the site only: residents cannot read it.
+// ---------------------------------------------------------------------------
+export interface SiteContract {
+  siteId: string
+  startDate: string
+  endDate: string
+  /** TL per month, or null */
+  monthlyFee: number | null
+  notes: string | null
+}
+
+export interface SiteContractInput {
+  start_date: string
+  end_date: string
+  monthly_fee: number | null
+  notes: string | null
+}
+
+/** The contracts this admin may read (row security), by site id. */
+export async function fetchSiteContracts(): Promise<Map<string, SiteContract>> {
+  const { data, error } = await client().from('site_contracts').select('site_id, start_date, end_date, monthly_fee, notes')
+  if (error) throw error
+  return new Map(data.map((c) => [c.site_id, { siteId: c.site_id, startDate: c.start_date, endDate: c.end_date, monthlyFee: c.monthly_fee, notes: c.notes }]))
+}
+
+/** Save the contract of a site (change it if it exists, add it if not; same reason as saveOwnerContact). */
+export async function saveSiteContract(siteId: string, input: SiteContractInput): Promise<void> {
+  const { data, error } = await client().from('site_contracts').update(input).eq('site_id', siteId).select('site_id')
+  if (error) throw error
+  if (data.length > 0) return
+  const { error: insertError } = await client().from('site_contracts').insert({ site_id: siteId, ...input })
+  if (insertError) throw insertError
+}
+
+export async function deleteSiteContract(siteId: string): Promise<void> {
+  const { error } = await client().from('site_contracts').delete().eq('site_id', siteId)
   if (error) throw error
 }
 

@@ -55,6 +55,29 @@ export const siteSchema = z.object({
   il: optionalText(80),
   ilce: optionalText(80),
   address: optionalText(300),
+  // building facts (migration 0019)
+  neighbourhood: optionalText(100),
+  street: optionalText(200),
+  buildingNo: optionalText(20),
+  postalCode: z.string().trim().refine((v) => v === '' || /^\d{5}$/.test(v), 'The postal code has 5 digits.'),
+  floorCount: z.string().trim().refine((v) => v === '' || (/^\d{1,3}$/.test(v) && Number(v) >= 1 && Number(v) <= 200), 'Floors: a whole number from 1 to 200.'),
+  yearBuilt: z.string().trim().refine((v) => v === '' || (/^\d{4}$/.test(v) && Number(v) >= 1800 && Number(v) <= 2100), 'Write a year like 1998.'),
+  // the management contract (admins only, its own table)
+  contractStart: z.string(),
+  contractEnd: z.string(),
+  contractFee: z.string().trim().refine((v) => {
+    const n = parseDecimal(v)
+    return n === null || (Number.isFinite(n) && n >= 0 && n <= 9999999999.99 && (v.replace(',', '.').split('.')[1]?.length ?? 0) <= 2)
+  }, 'Write the monthly fee as a number, for example 15000 or 15000,50.'),
+  contractNotes: optionalText(2000),
+}).superRefine((v, ctx) => {
+  // The contract is optional. When any part of it is written, both dates are needed, and the end is not before the start.
+  const written = [v.contractStart, v.contractEnd, v.contractFee.trim(), v.contractNotes.trim()].some((x) => x !== '')
+  if (!written) return
+  if (v.contractStart === '') ctx.addIssue({ code: 'custom', path: ['contractStart'], message: 'Choose the start date of the contract.' })
+  if (v.contractEnd === '') ctx.addIssue({ code: 'custom', path: ['contractEnd'], message: 'Choose the end date of the contract.' })
+  if (v.contractStart !== '' && v.contractEnd !== '' && v.contractEnd < v.contractStart)
+    ctx.addIssue({ code: 'custom', path: ['contractEnd'], message: 'The end date cannot be before the start date.' })
 })
 export type SiteFormValues = z.infer<typeof siteSchema>
 
