@@ -31,14 +31,14 @@ export interface SiteConfig {
  * (src/config/site.test.ts refuses demo: false while a placeholder is left.)
  */
 export const site: SiteConfig = {
-  name: '[FİRMA ADI] Bina Yönetimi',
-  shortName: '[FİRMA]',
+  name: 'Nakışlı Group Bina Yönetim ve Danışmanlık',
+  shortName: 'Nakışlı Group',
   slogan: 'Binanız için şeffaf ve modern yönetim',
   // BASE_URL is "/aen-bina-yon/" on GitHub Pages and "/" with a custom domain (see vite.config.ts).
   logo: `${import.meta.env.BASE_URL}images/logo.svg`,
   phone: '0850 000 00 00',
   whatsapp: '905000000000',
-  email: 'info@firmaadi.com.tr',
+  email: 'info@nakisligroup.com',
   address: '[Mahalle, Cadde, No] [İlçe]/[İl]',
   taxNo: '[VERGİ NO]',
   workingHours: 'Hafta içi 09.00–18.00',
