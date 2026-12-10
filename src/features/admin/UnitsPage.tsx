@@ -1,4 +1,4 @@
-import { Archive, Building2, Layers, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Archive, Building2, Layers, Pencil, Plus, Store, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
@@ -8,13 +8,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { todayIstanbul } from '@/lib/format'
 import { archiveUnit, deleteBlock, type AdminSite, type BlockRow, type UnitRow } from './api'
 import { BlockDialog } from './components/BlockDialog'
+import { BusinessDialog, type BusinessTarget } from './components/BusinessDialog'
 import { BulkUnitsDialog } from './components/BulkUnitsDialog'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { SiteGate } from './components/SiteGate'
 import { UnitDialog } from './components/UnitDialog'
 import { isCurrentResidency } from './lib/residents'
-import { UNIT_TYPES } from './lib/schemas'
-import { useBlocks, useRefreshSite, useUnits } from './queries'
+import { isBusinessUnit, UNIT_TYPES } from './lib/schemas'
+import { useBlocks, useBusinesses, useRefreshSite, useUnits } from './queries'
 
 const number = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 4 })
 const typeLabel = (value: string) => UNIT_TYPES.find((type) => type.value === value)?.label ?? value
@@ -31,15 +32,17 @@ type ConfirmState =
 function UnitsContent({ site }: { site: AdminSite }) {
   const blocks = useBlocks(site.id)
   const units = useUnits(site.id)
+  const businesses = useBusinesses(site.id)
   const refresh = useRefreshSite(site.id)
   const today = todayIstanbul()
 
   const [blockDialog, setBlockDialog] = useState<{ block?: BlockRow } | null>(null)
-  const [unitDialog, setUnitDialog] = useState<{ unit?: UnitRow; blockId?: string } | null>(null)
+  const [unitDialog, setUnitDialog] = useState<{ unit?: UnitRow; blockId?: string; type?: string } | null>(null)
   const [bulkDialog, setBulkDialog] = useState<{ blockId?: string } | null>(null)
   const [confirm, setConfirm] = useState<ConfirmState | null>(null)
+  const [businessTarget, setBusinessTarget] = useState<BusinessTarget | null>(null)
 
-  if (blocks.isPending || units.isPending) {
+  if (blocks.isPending || units.isPending || businesses.isPending) {
     return (
       <div className="space-y-3" role="status" aria-label="Yükleniyor">
         <Skeleton className="h-10 w-1/3" />
@@ -48,7 +51,7 @@ function UnitsContent({ site }: { site: AdminSite }) {
     )
   }
 
-  if (blocks.isError || units.isError) {
+  if (blocks.isError || units.isError || businesses.isError) {
     return (
       <div role="alert" className="space-y-3 rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm">
         <p>Daireler şu anda yüklenemedi. Lütfen tekrar deneyin.</p>
@@ -57,6 +60,7 @@ function UnitsContent({ site }: { site: AdminSite }) {
           onClick={() => {
             void blocks.refetch()
             void units.refetch()
+            void businesses.refetch()
           }}
         >
           Tekrar dene
@@ -104,6 +108,9 @@ function UnitsContent({ site }: { site: AdminSite }) {
                 <Button size="sm" variant="outline" onClick={() => setUnitDialog({ blockId: block.id })}>
                   <Plus /> Daire ekle
                 </Button>
+                <Button size="sm" variant="outline" onClick={() => setUnitDialog({ blockId: block.id, type: 'dukkan' })}>
+                  <Store /> Add store
+                </Button>
                 <Button size="sm" variant="outline" onClick={() => setBulkDialog({ blockId: block.id })}>
                   <Layers /> Toplu oluştur
                 </Button>
@@ -147,7 +154,12 @@ function UnitsContent({ site }: { site: AdminSite }) {
                         <TableRow key={unit.id}>
                           <TableCell className="font-medium">{unit.doorNo}</TableCell>
                           <TableCell>{unit.floor ?? '—'}</TableCell>
-                          <TableCell>{typeLabel(unit.type)}</TableCell>
+                          <TableCell>
+                            <div>{typeLabel(unit.type)}</div>
+                            {isBusinessUnit(unit.type) && (
+                              <div className="text-xs text-muted-foreground">{businesses.data.get(unit.id)?.business_name ?? 'No store details yet'}</div>
+                            )}
+                          </TableCell>
                           <TableCell className="text-right tabular-nums">{unit.grossM2 === null ? '—' : number.format(unit.grossM2)}</TableCell>
                           <TableCell className="text-right tabular-nums">{unit.landShare === null ? '—' : number.format(unit.landShare)}</TableCell>
                           <TableCell>
@@ -169,6 +181,19 @@ function UnitsContent({ site }: { site: AdminSite }) {
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex justify-end gap-1">
+                              {isBusinessUnit(unit.type) && (
+                                <Button
+                                  size="icon-sm"
+                                  variant="ghost"
+                                  aria-label={`Store details of ${block.name} ${unit.doorNo}`}
+                                  title="Store details"
+                                  onClick={() =>
+                                    setBusinessTarget({ unitId: unit.id, unitLabel: `${block.name} · ${unit.doorNo}`, business: businesses.data.get(unit.id) })
+                                  }
+                                >
+                                  <Store />
+                                </Button>
+                              )}
                               <Button size="icon-sm" variant="ghost" aria-label={`${block.name} ${unit.doorNo} numaralı daireyi düzenle`} onClick={() => setUnitDialog({ unit })}>
                                 <Pencil />
                               </Button>
@@ -195,12 +220,14 @@ function UnitsContent({ site }: { site: AdminSite }) {
         )
       })}
 
+      <BusinessDialog target={businessTarget} onOpenChange={(open) => !open && setBusinessTarget(null)} onSaved={refresh} />
       <BlockDialog open={blockDialog !== null} onOpenChange={(open) => !open && setBlockDialog(null)} siteId={site.id} block={blockDialog?.block} onSaved={refresh} />
       <UnitDialog
         open={unitDialog !== null}
         onOpenChange={(open) => !open && setUnitDialog(null)}
         blocks={blocks.data}
         defaultBlockId={unitDialog?.blockId}
+        defaultType={unitDialog?.type}
         unit={unitDialog?.unit}
         onSaved={refresh}
       />

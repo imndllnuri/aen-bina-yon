@@ -405,16 +405,36 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"profiles": {
+                },"person_national_ids": {
                   Row: {
-                    "created_at": string,"email": string | null,"full_name": string | null,"id": string,"is_active": boolean,"kvkk_consent_at": string | null,"kvkk_consent_version": string | null,"notify_prefs": NonNullable<Json>,"phone": string | null,"updated_at": string
+                    "created_at": string,"national_id": string,"profile_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"email"?: string | null,"full_name"?: string | null,"id": string,"is_active"?: boolean,"kvkk_consent_at"?: string | null,"kvkk_consent_version"?: string | null,"notify_prefs"?: NonNullable<Json>,"phone"?: string | null,"updated_at"?: string
+                    "created_at"?: string,"national_id": string,"profile_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"email"?: string | null,"full_name"?: string | null,"id"?: string,"is_active"?: boolean,"kvkk_consent_at"?: string | null,"kvkk_consent_version"?: string | null,"notify_prefs"?: NonNullable<Json>,"phone"?: string | null,"updated_at"?: string
+                    "created_at"?: string,"national_id"?: string,"profile_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "person_national_ids_profile_id_fkey"
+      columns: ["profile_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"profiles": {
+                  Row: {
+                    "created_at": string,"email": string | null,"full_name": string | null,"id": string,"is_active": boolean,"kvkk_consent_at": string | null,"kvkk_consent_version": string | null,"notify_prefs": NonNullable<Json>,"phone": string | null,"phone_verified_at": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"email"?: string | null,"full_name"?: string | null,"id": string,"is_active"?: boolean,"kvkk_consent_at"?: string | null,"kvkk_consent_version"?: string | null,"notify_prefs"?: NonNullable<Json>,"phone"?: string | null,"phone_verified_at"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"email"?: string | null,"full_name"?: string | null,"id"?: string,"is_active"?: boolean,"kvkk_consent_at"?: string | null,"kvkk_consent_version"?: string | null,"notify_prefs"?: NonNullable<Json>,"phone"?: string | null,"phone_verified_at"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -621,6 +641,52 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"staff_assignments": {
+                  Row: {
+                    "created_at": string,"id": string,"role": string,"site_id": string,"staff_id": string,"start_date": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"role": string,"site_id": string,"staff_id": string,"start_date"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"role"?: string,"site_id"?: string,"staff_id"?: string,"start_date"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "staff_assignments_site_id_fkey"
+      columns: ["site_id"]
+isOneToOne: false
+      referencedRelation: "sites"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "staff_assignments_staff_id_fkey"
+      columns: ["staff_id"]
+isOneToOne: false
+      referencedRelation: "staff_members"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"staff_members": {
+                  Row: {
+                    "company_id": string,"created_at": string,"email": string | null,"full_name": string,"id": string,"is_active": boolean,"national_id": string | null,"notes": string | null,"phone": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company_id": string,"created_at"?: string,"email"?: string | null,"full_name": string,"id"?: string,"is_active"?: boolean,"national_id"?: string | null,"notes"?: string | null,"phone"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "company_id"?: string,"created_at"?: string,"email"?: string | null,"full_name"?: string,"id"?: string,"is_active"?: boolean,"national_id"?: string | null,"notes"?: string | null,"phone"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "staff_members_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"transfer_notices": {
                   Row: {
                     "amount": number,"created_at": string,"file_path": string,"id": string,"note": string | null,"payment_id": string | null,"profile_id": string | null,"reject_reason": string | null,"request_id": string,"reviewed_at": string | null,"reviewed_by": string | null,"sender_name": string,"sent_on": string,"status": string,"unit_id": string
@@ -655,6 +721,46 @@ isOneToOne: false
       foreignKeyName: "transfer_notices_unit_id_fkey"
       columns: ["unit_id"]
 isOneToOne: false
+      referencedRelation: "units"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"unit_businesses": {
+                  Row: {
+                    "business_name": string,"category": string | null,"contact_name": string | null,"contact_phone": string | null,"created_at": string,"email": string | null,"id": string,"legal_form": string | null,"legal_name": string | null,"license_date": string | null,"license_no": string | null,"mersis_no": string | null,"notes": string | null,"opening_hours": string | null,"operated_by": string,"phone": string | null,"started_on": string | null,"tax_number": string | null,"tax_office": string | null,"trade_registry_no": string | null,"unit_id": string,"updated_at": string,"website": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "business_name": string,"category"?: string | null,"contact_name"?: string | null,"contact_phone"?: string | null,"created_at"?: string,"email"?: string | null,"id"?: string,"legal_form"?: string | null,"legal_name"?: string | null,"license_date"?: string | null,"license_no"?: string | null,"mersis_no"?: string | null,"notes"?: string | null,"opening_hours"?: string | null,"operated_by"?: string,"phone"?: string | null,"started_on"?: string | null,"tax_number"?: string | null,"tax_office"?: string | null,"trade_registry_no"?: string | null,"unit_id": string,"updated_at"?: string,"website"?: string | null
+                  }
+                  Update: {
+                    "business_name"?: string,"category"?: string | null,"contact_name"?: string | null,"contact_phone"?: string | null,"created_at"?: string,"email"?: string | null,"id"?: string,"legal_form"?: string | null,"legal_name"?: string | null,"license_date"?: string | null,"license_no"?: string | null,"mersis_no"?: string | null,"notes"?: string | null,"opening_hours"?: string | null,"operated_by"?: string,"phone"?: string | null,"started_on"?: string | null,"tax_number"?: string | null,"tax_office"?: string | null,"trade_registry_no"?: string | null,"unit_id"?: string,"updated_at"?: string,"website"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "unit_businesses_unit_id_fkey"
+      columns: ["unit_id"]
+isOneToOne: true
+      referencedRelation: "units"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"unit_owner_contacts": {
+                  Row: {
+                    "address": string,"created_at": string,"email": string | null,"full_name": string,"id": string,"national_id": string | null,"phone": string | null,"unit_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address": string,"created_at"?: string,"email"?: string | null,"full_name": string,"id"?: string,"national_id"?: string | null,"phone"?: string | null,"unit_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "address"?: string,"created_at"?: string,"email"?: string | null,"full_name"?: string,"id"?: string,"national_id"?: string | null,"phone"?: string | null,"unit_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "unit_owner_contacts_unit_id_fkey"
+      columns: ["unit_id"]
+isOneToOne: true
       referencedRelation: "units"
       referencedColumns: ["id"]
     }
@@ -931,6 +1037,9 @@ isOneToOne: false
               "block_name": string,"door_no": string,"email": string,"floor": number,"full_name": string,"gross_m2": number,"is_active": boolean,"land_share": number,"phone": string,"relation": string,"start_date": string,"unit_id": string
             }[]
                            },
+"request_phone_code":
+{ Args: { "p_phone": string,"p_profile": string }; Returns: Json
+                           },
 "resend_announcement_unread":
 { Args: { "p_id": string }; Returns: number
                            },
@@ -975,6 +1084,9 @@ isOneToOne: false
                            },
 "update_request":
 { Args: { "p_category": string,"p_description": string,"p_id": string,"p_location": string,"p_priority": string,"p_title": string }; Returns: undefined
+                           },
+"verify_phone_code":
+{ Args: { "p_code": string,"p_profile": string }; Returns: Json
                            },
 "void_charge":
 { Args: { "p_charge": string,"p_reason": string }; Returns: undefined

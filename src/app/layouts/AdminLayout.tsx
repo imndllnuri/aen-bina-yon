@@ -15,6 +15,7 @@ import {
   Settings,
   ShieldCheck,
   User,
+  UserCog,
   Users,
   Wallet,
   Wrench,
@@ -47,6 +48,7 @@ const groups: NavGroup[] = [
     items: [
       { to: '/yonetim/sakinler', label: 'Sakinler', icon: Users },
       { to: '/yonetim/yoneticiler', label: 'Yöneticiler', icon: ShieldCheck },
+      { to: '/yonetim/staff', label: 'Staff', icon: UserCog },
     ],
   },
   {

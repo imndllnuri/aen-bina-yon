@@ -34,9 +34,9 @@ export function InviteLinkDialog({
     try {
       await navigator.clipboard.writeText(link)
       setCopied(true)
-      toast.success('Bağlantı kopyalandı.')
+      toast.success('Link copied.')
     } catch {
-      toast.error('Kopyalanamadı. Bağlantıyı elle seçip kopyalayın.')
+      toast.error('Could not copy. Select the link and copy it by hand.')
     }
   }
 
@@ -50,39 +50,39 @@ export function InviteLinkDialog({
     >
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Davet bağlantısı hazır</DialogTitle>
+          <DialogTitle>The invite link is ready</DialogTitle>
           <DialogDescription>
-            <strong>{name}</strong> için tek kullanımlık bir giriş bağlantısı oluşturuldu{admin ? ' (yönetici olarak)' : ''}. Bağlantıyı kişiye WhatsApp ya da başka bir
-            yolla gönderin.
+            A one-time sign-in link was created for <strong>{name}</strong>{admin ? ' (as an admin)' : ''}. Send the link to the person by WhatsApp or another
+            way.
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-2">
           <label htmlFor="invite-link" className="text-sm font-medium">
-            Bağlantı
+            Link
           </label>
           <div className="flex gap-2">
             <Input id="invite-link" readOnly value={link} className="h-10 font-mono text-xs" onFocus={(event) => event.currentTarget.select()} />
             <Button type="button" variant="outline" className="h-10 shrink-0" onClick={() => void copy()}>
-              {copied ? <Check /> : <Copy />} {copied ? 'Kopyalandı' : 'Kopyala'}
+              {copied ? <Check /> : <Copy />} {copied ? 'Copied' : 'Copy'}
             </Button>
           </div>
         </div>
 
         <Button asChild className="h-10">
           <a href={whatsappUrl({ phone, message })} target="_blank" rel="noopener noreferrer">
-            <MessageCircle /> WhatsApp ile gönder
+            <MessageCircle /> Send by WhatsApp
           </a>
         </Button>
 
         <ul className="space-y-1.5 rounded-lg bg-muted p-3 text-sm text-muted-foreground">
-          <li>Bağlantı yalnızca <strong className="text-foreground">bir kez</strong> kullanılabilir ve sadece bu kişiye özeldir.</li>
-          <li>Başkasıyla paylaşmayın. Bağlantıya sahip olan kişi bu hesaba girebilir.</li>
-          <li>E-posta ile otomatik gönderim için ayrıca bir e-posta servisi (SMTP) kurulması gerekir.</li>
+          <li>The link works only <strong className="text-foreground">once</strong> and is only for this person.</li>
+          <li>Do not share it with anyone else. Whoever has the link can enter this account.</li>
+          <li>To send it by e-mail automatically, an e-mail service (SMTP) must be set up as well.</li>
         </ul>
 
         <DialogFooter>
-          <Button onClick={() => onOpenChange(false)}>Kapat</Button>
+          <Button onClick={() => onOpenChange(false)}>Close</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

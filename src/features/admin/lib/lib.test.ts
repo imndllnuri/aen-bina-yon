@@ -7,8 +7,10 @@ import {
   bulkSchema,
   emptyUnitForm,
   inviteSchema,
+  ownerContactSchema,
   parseDecimal,
   residentContactSchema,
+  tenantInviteSchema,
   toUnitRow,
   unitSchema,
   type UnitFormValues,
@@ -194,7 +196,7 @@ describe('blockSchema, bulkSchema', () => {
 })
 
 describe('inviteSchema, residentContactSchema', () => {
-  const ok = { fullName: 'Ahmet Yılmaz', email: 'ahmet@ornek.com', phone: '', unitId: 'u1', relation: 'owner', startDate: '' }
+  const ok = { fullName: 'Ahmet Yılmaz', email: 'ahmet@ornek.com', phone: '', unitId: 'u1', relation: 'owner', startDate: '', nationalId: '' }
 
   it('accepts a normal invite (phone and date are optional)', () => {
     expect(inviteSchema.safeParse(ok).success).toBe(true)
@@ -214,5 +216,51 @@ describe('inviteSchema, residentContactSchema', () => {
     expect(residentContactSchema.safeParse({ fullName: 'Ayşe Kaya', phone: '' }).success).toBe(true)
     expect(residentContactSchema.safeParse({ fullName: 'A', phone: '' }).success).toBe(false)
     expect(residentContactSchema.safeParse({ fullName: 'Ayşe Kaya', phone: '12' }).success).toBe(false)
+  })
+})
+
+describe('ownerContactSchema, tenantInviteSchema (the flat owner of a tenant)', () => {
+  const owner = { ownerName: 'Mehmet Owner', ownerAddress: '5 Sea Road, Izmir', ownerPhone: '0533 444 55 66', ownerEmail: '', ownerNationalId: '' }
+  const invite = { fullName: 'Ahmet Yılmaz', email: 'ahmet@ornek.com', phone: '', unitId: 'u1', relation: 'tenant', startDate: '', nationalId: '' }
+  const messages = (result: { success: boolean; error?: { issues: { path: PropertyKey[]; message: string }[] } }) =>
+    result.success ? [] : result.error!.issues.map((i) => `${String(i.path[0])}: ${i.message}`)
+
+  it('needs a name, an address and a phone OR an e-mail', () => {
+    expect(ownerContactSchema.safeParse(owner).success).toBe(true)
+    expect(ownerContactSchema.safeParse({ ...owner, ownerPhone: '', ownerEmail: 'mehmet@example.com' }).success).toBe(true)
+    expect(messages(ownerContactSchema.safeParse({ ...owner, ownerPhone: '' }))).toEqual(['ownerPhone: Write a phone number or an e-mail address for the owner.'])
+    expect(messages(ownerContactSchema.safeParse({ ...owner, ownerName: 'M' }))).toEqual(['ownerName: The full name must be at least 2 characters.'])
+    expect(messages(ownerContactSchema.safeParse({ ...owner, ownerAddress: 'x' }))).toEqual(['ownerAddress: Write the address of the owner (at least 5 characters).'])
+    expect(messages(ownerContactSchema.safeParse({ ...owner, ownerAddress: 'x'.repeat(501) }))).toEqual(['ownerAddress: You can write at most 500 characters.'])
+  })
+
+  it('does not say "phone or e-mail" when one of them is just written wrong', () => {
+    expect(messages(ownerContactSchema.safeParse({ ...owner, ownerPhone: '', ownerEmail: 'mehmet@' }))).toEqual(['ownerEmail: Write a valid e-mail address.'])
+    expect(messages(ownerContactSchema.safeParse({ ...owner, ownerPhone: 'abc' }))).toEqual(['ownerPhone: Write a valid phone number. Example: 0532 000 00 00'])
+  })
+
+  it('shows the owner messages together with the other messages (not one step later)', () => {
+    expect(messages(tenantInviteSchema.safeParse({ ...invite, ...owner, fullName: '', ownerPhone: '' }))).toEqual([
+      'fullName: The full name must be at least 2 characters.',
+      'ownerPhone: Write a phone number or an e-mail address for the owner.',
+    ])
+  })
+
+  it('a tenant invite carries the owner details; the plain invite does not need them', () => {
+    expect(tenantInviteSchema.safeParse({ ...invite, ...owner }).success).toBe(true)
+    expect(tenantInviteSchema.safeParse({ ...invite, ownerName: '', ownerAddress: '', ownerPhone: '', ownerEmail: '', ownerNationalId: '' }).success).toBe(false)
+    expect(inviteSchema.safeParse({ ...invite, relation: 'owner' }).success).toBe(true)
+  })
+})
+
+describe('national ID fields', () => {
+  const ok = { fullName: 'Ahmet Yılmaz', email: 'ahmet@ornek.com', phone: '', unitId: 'u1', relation: 'owner', startDate: '', nationalId: '' }
+  it('is optional, ignores spaces, and must pass the check when written', () => {
+    expect(inviteSchema.safeParse(ok).success).toBe(true)
+    const spaced = inviteSchema.safeParse({ ...ok, nationalId: '100 000 001 46' })
+    expect(spaced.success && spaced.data.nationalId).toBe('10000000146')
+    const wrong = inviteSchema.safeParse({ ...ok, nationalId: '10000000147' })
+    expect(wrong.success ? [] : wrong.error.issues.map((i) => i.message)).toEqual(['Write a valid 11-digit national ID number (TC Kimlik No).'])
+    expect(ownerContactSchema.safeParse({ ownerName: 'Mehmet', ownerAddress: '5 Sea Road', ownerPhone: '0533 444 55 66', ownerEmail: '', ownerNationalId: '123' }).success).toBe(false)
   })
 })

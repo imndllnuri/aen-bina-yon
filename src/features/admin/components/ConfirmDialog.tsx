@@ -17,6 +17,7 @@ export function ConfirmDialog({
   destructive = false,
   onConfirm,
   describeError = describeDbError,
+  cancelLabel = 'Vazgeç',
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -27,6 +28,8 @@ export function ConfirmDialog({
   onConfirm: () => Promise<void>
   /** Turns what the action threw into a sentence for the person. */
   describeError?: (error: unknown) => string
+  /** The text of the cancel button (pages that are already in English pass "Cancel"). */
+  cancelLabel?: string
 }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -66,7 +69,7 @@ export function ConfirmDialog({
         )}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
-            Vazgeç
+            {cancelLabel}
           </Button>
           <Button variant={destructive ? 'destructive' : 'default'} onClick={() => void run()} disabled={pending}>
             {pending && <Loader2 className="animate-spin" aria-hidden="true" />}

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { Database } from '@/lib/database.types'
+import { isValidNationalId } from '@/lib/national-id'
 
 // Form rules for the admin pages. They mirror the CHECK constraints in
 // supabase/migrations/0001_core.sql, so people see a friendly Turkish message first.
@@ -20,8 +21,8 @@ export const UNIT_STATUSES = [
 ] as const
 
 export const RELATIONS = [
-  { value: 'owner', label: 'Kat Maliki' },
-  { value: 'tenant', label: 'Kiracı' },
+  { value: 'owner', label: 'Owner' },
+  { value: 'tenant', label: 'Tenant' },
 ] as const
 
 const TYPE_VALUES: string[] = UNIT_TYPES.map((t) => t.value)
@@ -115,28 +116,130 @@ export type BulkFormValues = z.infer<typeof bulkSchema>
 const PHONE = /^\+?[0-9\s()-]{7,30}$/
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
+const fullName = z.string().trim().min(2, 'The full name must be at least 2 characters.').max(200, 'You can write at most 200 characters.')
+const phone = z.string().trim().refine((v) => v === '' || PHONE.test(v), 'Write a valid phone number. Example: 0532 000 00 00')
+
+/** Optional. 11 digits that pass the national ID check (spaces are ignored). */
+export const nationalIdField = z
+  .string()
+  .transform((v) => v.replace(/\s/g, ''))
+  .refine((v) => v === '' || isValidNationalId(v), 'Write a valid 11-digit national ID number (TC Kimlik No).')
+
 export const inviteSchema = z.object({
-  fullName: z.string().trim().min(2, 'Ad soyad en az 2 karakter olmalı.').max(200, 'En fazla 200 karakter yazabilirsiniz.'),
-  email: z.string().trim().refine((v) => EMAIL.test(v) && v.length <= 200, 'Geçerli bir e-posta adresi yazın.'),
-  phone: z.string().trim().refine((v) => v === '' || PHONE.test(v), 'Geçerli bir telefon numarası yazın. Örnek: 0532 000 00 00'),
-  unitId: z.string().min(1, 'Daireyi seçin.'),
-  relation: z.string().refine((v) => RELATION_VALUES.includes(v), 'Malik mi kiracı mı, seçin.'),
-  startDate: z.string().refine((v) => v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v), 'Geçerli bir tarih seçin.'),
+  fullName,
+  email: z.string().trim().refine((v) => EMAIL.test(v) && v.length <= 200, 'Write a valid e-mail address.'),
+  phone,
+  unitId: z.string().min(1, 'Choose the flat.'),
+  relation: z.string().refine((v) => RELATION_VALUES.includes(v), 'Choose owner or tenant.'),
+  startDate: z.string().refine((v) => v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v), 'Choose a valid date.'),
+  nationalId: nationalIdField,
 })
 export type InviteFormValues = z.infer<typeof inviteSchema>
 
-export const residentContactSchema = z.object({
-  fullName: z.string().trim().min(2, 'Ad soyad en az 2 karakter olmalı.').max(200, 'En fazla 200 karakter yazabilirsiniz.'),
-  phone: z.string().trim().refine((v) => v === '' || PHONE.test(v), 'Geçerli bir telefon numarası yazın. Örnek: 0532 000 00 00'),
-})
+/**
+ * The owner of a flat (migration 0016): name, address, and at least one way to reach them.
+ * The limits are the CHECKs of the table. Used when a tenant is added, and to edit the owner later.
+ */
+const ownerFields = {
+  ownerName: fullName,
+  ownerAddress: z.string().trim().min(5, 'Write the address of the owner (at least 5 characters).').max(500, 'You can write at most 500 characters.'),
+  ownerPhone: phone,
+  ownerEmail: z.string().trim().refine((v) => v === '' || (EMAIL.test(v) && v.length <= 200), 'Write a valid e-mail address.'),
+  ownerNationalId: nationalIdField,
+}
+
+/** "Phone or e-mail" is checked only when both fields are fine on their own (zod 4 "when"). */
+const phoneOrEmail = {
+  path: ['ownerPhone'],
+  message: 'Write a phone number or an e-mail address for the owner.',
+  when: (payload: { issues: { path?: PropertyKey[] }[] }) =>
+    !payload.issues.some((issue) => issue.path?.[0] === 'ownerPhone' || issue.path?.[0] === 'ownerEmail'),
+}
+const hasContact = (v: { ownerPhone: string; ownerEmail: string }) => v.ownerPhone !== '' || v.ownerEmail !== ''
+
+export const ownerContactSchema = z.object(ownerFields).refine(hasContact, phoneOrEmail)
+export type OwnerContactValues = z.infer<typeof ownerContactSchema>
+
+export const emptyOwnerContact: OwnerContactValues = { ownerName: '', ownerAddress: '', ownerPhone: '', ownerEmail: '', ownerNationalId: '' }
+
+/** Adding a TENANT also needs the owner details of the flat. */
+export const tenantInviteSchema = inviteSchema.extend(ownerFields).refine(hasContact, phoneOrEmail)
+export type TenantInviteValues = z.infer<typeof tenantInviteSchema>
+
+export const residentContactSchema = z.object({ fullName, phone })
 export type ResidentContactValues = z.infer<typeof residentContactSchema>
 
 /** The edit dialog also lets the admin correct the move-in date (it decides what a tenant can see). */
 export const residentEditSchema = residentContactSchema.extend({
-  startDate: z.string().refine((v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(new Date(`${v}T00:00:00Z`).getTime()), 'Geçerli bir taşınma tarihi seçin.'),
+  startDate: z.string().refine((v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(new Date(`${v}T00:00:00Z`).getTime()), 'Choose a valid move-in date.'),
+  nationalId: nationalIdField,
 })
 export type ResidentEditValues = z.infer<typeof residentEditSchema>
 
+/** The full edit of a TENANT also carries the owner details of the unit (checked when any of them is written). */
+export const residentWithOwnerSchema = residentEditSchema.extend(ownerFields).refine(hasContact, phoneOrEmail)
+export type ResidentFullEditValues = z.infer<typeof residentWithOwnerSchema>
+
 /** Why the move-in date matters, shown under the date field (plan, section 14: tenants and owners). */
 export const START_DATE_HINT =
-  'Gerçek taşınma tarihini yazın. Kiracı, bu tarihten önce son ödeme tarihi olan borçları göremez (önceki kiracının borçlarıdır). Kat maliki tüm borçları görür.'
+  'Write the real move-in date. A tenant does not see debts that were due before this date (they belong to the previous tenant). An owner sees all debts.'
+
+// ---------------------------------------------------------------------------
+// The business of a store or office unit (migration 0017). The limits are the CHECKs of unit_businesses.
+// ---------------------------------------------------------------------------
+/** Units that can have business details. */
+export const BUSINESS_UNIT_TYPES = ['dukkan', 'ofis'] as const
+export const isBusinessUnit = (type: string) => (BUSINESS_UNIT_TYPES as readonly string[]).includes(type)
+
+export const LEGAL_FORMS = [
+  { value: '', label: 'Not known' },
+  { value: 'sole_proprietor', label: 'Sole proprietorship (Şahıs şirketi)' },
+  { value: 'limited', label: 'Limited company (Ltd. Şti.)' },
+  { value: 'joint_stock', label: 'Joint-stock company (A.Ş.)' },
+  { value: 'other', label: 'Other' },
+] as const
+
+export const OPERATED_BY = [
+  { value: 'tenant', label: 'The tenant of the store' },
+  { value: 'owner', label: 'The owner of the store' },
+] as const
+
+const LEGAL_FORM_VALUES: string[] = LEGAL_FORMS.map((f) => f.value)
+const text = (max: number) => z.string().trim().max(max, `You can write at most ${max} characters.`)
+const optionalDate = z.string().refine((v) => v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v), 'Choose a valid date.')
+
+export const businessSchema = z.object({
+  businessName: z.string().trim().min(2, 'Write the name of the business (at least 2 characters).').max(200, 'You can write at most 200 characters.'),
+  legalName: text(300),
+  category: text(100),
+  legalForm: z.string().refine((v) => LEGAL_FORM_VALUES.includes(v), 'Choose the type of company.'),
+  operatedBy: z.enum(['owner', 'tenant']),
+  taxOffice: text(100),
+  taxNumber: z
+    .string()
+    .transform((v) => v.replace(/\s/g, ''))
+    .refine((v) => v === '' || /^\d{10,11}$/.test(v), 'The tax number has 10 digits (11 for a sole proprietor: their national ID).'),
+  mersisNo: z
+    .string()
+    .transform((v) => v.replace(/\s/g, ''))
+    .refine((v) => v === '' || /^\d{16}$/.test(v), 'The MERSIS number has 16 digits.'),
+  tradeRegistryNo: text(50),
+  licenseNo: text(50),
+  licenseDate: optionalDate,
+  phone,
+  email: z.string().trim().refine((v) => v === '' || (EMAIL.test(v) && v.length <= 200), 'Write a valid e-mail address.'),
+  website: text(200),
+  contactName: text(200),
+  contactPhone: phone,
+  openingHours: text(200),
+  startedOn: optionalDate,
+  notes: text(2000),
+})
+export type BusinessFormValues = z.input<typeof businessSchema>
+export type BusinessValues = z.output<typeof businessSchema>
+
+export const emptyBusinessForm: BusinessFormValues = {
+  businessName: '', legalName: '', category: '', legalForm: '', operatedBy: 'tenant', taxOffice: '', taxNumber: '', mersisNo: '',
+  tradeRegistryNo: '', licenseNo: '', licenseDate: '', phone: '', email: '', website: '', contactName: '', contactPhone: '',
+  openingHours: '', startedOn: '', notes: '',
+}

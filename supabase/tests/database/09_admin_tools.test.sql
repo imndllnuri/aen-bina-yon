@@ -188,10 +188,10 @@ select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.
                               'save_company_settings', 'save_charge_type', 'delete_charge_type')
             and p.prosecdef and p.proconfig::text = '{"search_path=\"\""}' and has_function_privilege('authenticated', p.oid, 'execute')), 10,
   'all ten are security definer with an empty search_path and open to logged-in people');
-select is((select count(*)::int from pg_trigger t join pg_class c on c.oid = t.tgrelid where t.tgname = 'zz_audit' and not t.tgisinternal and c.relnamespace = 'public'::regnamespace), 14,
-  'fourteen tables have the audit trigger');
+select is((select count(*)::int from pg_trigger t join pg_class c on c.oid = t.tgrelid where t.tgname = 'zz_audit' and not t.tgisinternal and c.relnamespace = 'public'::regnamespace), 18,
+  'eighteen tables have the audit trigger');
 select is((select string_agg(c.relname, ',' order by c.relname collate "C") from pg_trigger t join pg_class c on c.oid = t.tgrelid where t.tgname = 'zz_audit' and not t.tgisinternal),
-  'announcements,charge_batches,charge_types,charges,companies,company_owners,payments,recurring_plans,requests,site_members,sites,transfer_notices,unit_residents,units', '...exactly these');
+  'announcements,charge_batches,charge_types,charges,companies,company_owners,payments,recurring_plans,requests,site_members,sites,staff_assignments,staff_members,transfer_notices,unit_businesses,unit_owner_contacts,unit_residents,units', '...exactly these');
 select is((select count(*)::int from pg_policies where schemaname = 'public' and tablename = 'audit_log'), 1, 'one read policy on the log and nothing else');
 select is((select string_agg(conname || ':' || pg_get_constraintdef(oid), ' ') from pg_constraint where conrelid = 'public.quote_requests'::regclass and conname = 'quote_requests_status_check'),
   'quote_requests_status_check:CHECK ((status = ANY (ARRAY[''new''::text, ''contacted''::text, ''offered''::text, ''won''::text, ''lost''::text, ''closed''::text])))', 'the quote request statuses: the five of the plan, and the old ones stay valid');

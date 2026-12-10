@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderRoutes, signedInState } from '@/test/render'
-import type { BlockRow, UnitRow } from './api'
+import type { BlockRow, Business, UnitRow } from './api'
 import { UnitsPage } from './UnitsPage'
 
 const api = vi.hoisted(() => ({
@@ -16,6 +16,9 @@ const api = vi.hoisted(() => ({
   updateUnit: vi.fn(),
   archiveUnit: vi.fn(),
   createUnitsBulk: vi.fn(),
+  fetchBusinesses: vi.fn(),
+  saveBusiness: vi.fn(),
+  deleteBusiness: vi.fn(),
 }))
 vi.mock('./api', async (importOriginal) => ({ ...(await importOriginal<typeof import('./api')>()), ...api }))
 
@@ -38,7 +41,8 @@ beforeEach(() => {
     unit({ id: 'u2', doorNo: '2', floor: 1, status: 'vacant' }),
     unit({ id: 'u10', doorNo: '10', floor: 3 }),
   ])
-  for (const fn of [api.createBlock, api.renameBlock, api.deleteBlock, api.createUnit, api.updateUnit, api.archiveUnit, api.createUnitsBulk]) {
+  api.fetchBusinesses.mockResolvedValue(new Map<string, Business>())
+  for (const fn of [api.createBlock, api.renameBlock, api.deleteBlock, api.createUnit, api.updateUnit, api.archiveUnit, api.createUnitsBulk, api.saveBusiness, api.deleteBusiness]) {
     fn.mockResolvedValue(undefined)
   }
 })
@@ -238,5 +242,72 @@ describe('Bulk generator dialog', () => {
     await user.type(perFloor, '10')
     expect(within(dialog).getByText(/en fazla 300 daire/)).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Daireleri oluştur' })).toBeDisabled()
+  })
+})
+
+describe('Daireler page: stores', () => {
+  const store = unit({ id: 's1', doorNo: 'S1', floor: 0, type: 'dukkan' })
+  const saved: Business = {
+    unitId: 's1', business_name: 'Sea Market', legal_name: 'Sea Market Gıda Ltd. Şti.', category: 'Market', legal_form: 'limited', operated_by: 'tenant',
+    tax_office: 'Karşıyaka', tax_number: '1234567890', mersis_no: null, trade_registry_no: null, license_no: null, license_date: null, phone: null,
+    email: null, website: null, contact_name: null, contact_phone: null, opening_hours: null, started_on: null, notes: null,
+  }
+
+  it('opens the unit form as a store with "Add store"', async () => {
+    const user = userEvent.setup()
+    open()
+    const blockSection = await screen.findByRole('region', { name: /A Blok/ })
+    await user.click(within(blockSection).getByRole('button', { name: /Add store/ }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('combobox', { name: /Tip/ })).toHaveValue('dukkan')
+  })
+
+  it('offers store details only for store and office units, and shows the business name', async () => {
+    api.fetchUnits.mockResolvedValue([unit({ id: 'u1', doorNo: '1' }), store, unit({ id: 'o1', doorNo: 'O1', type: 'ofis' })])
+    api.fetchBusinesses.mockResolvedValue(new Map([['s1', saved]]))
+    open()
+    expect(await screen.findByText('Sea Market')).toBeInTheDocument()
+    expect(screen.getByText('No store details yet')).toBeInTheDocument() // the office
+    expect(screen.getByRole('button', { name: 'Store details of A Blok S1' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Store details of A Blok O1' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Store details of A Blok 1' })).not.toBeInTheDocument()
+  })
+
+  it('saves the business details of a store (empty fields become "no value")', async () => {
+    api.fetchUnits.mockResolvedValue([store])
+    const user = userEvent.setup()
+    open()
+    await user.click(await screen.findByRole('button', { name: 'Store details of A Blok S1' }))
+    const dialog = await screen.findByRole('dialog', { name: /Store details · A Blok · S1/ })
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(await within(dialog).findByText('Write the name of the business (at least 2 characters).')).toBeInTheDocument()
+
+    await user.type(within(dialog).getByRole('textbox', { name: /Business name/ }), 'Sea Market')
+    await user.type(within(dialog).getByRole('textbox', { name: /MERSIS/ }), '123')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(await within(dialog).findByText('The MERSIS number has 16 digits.')).toBeInTheDocument()
+    await user.clear(within(dialog).getByRole('textbox', { name: /MERSIS/ }))
+    await user.type(within(dialog).getByRole('textbox', { name: /MERSIS/ }), '0123 4567 8901 2345')
+    await user.type(within(dialog).getByRole('textbox', { name: /Tax number/ }), '1234567890')
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: /Type of company/ }), 'limited')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.saveBusiness).toHaveBeenCalledTimes(1))
+    expect(api.saveBusiness).toHaveBeenCalledWith('s1', expect.objectContaining({
+      business_name: 'Sea Market', mersis_no: '0123456789012345', tax_number: '1234567890', legal_form: 'limited', operated_by: 'tenant', notes: null, phone: null,
+    }))
+  })
+
+  it('removes store details only after a second click', async () => {
+    api.fetchUnits.mockResolvedValue([store])
+    api.fetchBusinesses.mockResolvedValue(new Map([['s1', saved]]))
+    const user = userEvent.setup()
+    open()
+    await user.click(await screen.findByRole('button', { name: 'Store details of A Blok S1' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('textbox', { name: /Business name/ })).toHaveValue('Sea Market')
+    await user.click(within(dialog).getByRole('button', { name: /Remove store details/ }))
+    expect(api.deleteBusiness).not.toHaveBeenCalled()
+    await user.click(within(dialog).getByRole('button', { name: /Click again to remove/ }))
+    await waitFor(() => expect(api.deleteBusiness).toHaveBeenCalledWith('s1'))
   })
 })

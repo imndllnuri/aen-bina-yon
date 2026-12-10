@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canRequestLink, isCurrentResidency, matchesQuery, residentStatus, STATUS_LABEL } from './residents'
+import { canRequestLink, isCurrentResidency, matchesQuery, ownerPrefill, residentErrorMessage, residentStatus, STATUS_LABEL, toOwnerInput } from './residents'
 
 const TODAY = '2026-11-08'
 
@@ -14,8 +14,8 @@ describe('residentStatus', () => {
     expect(residentStatus({ isActive: false, kvkkConsentAt: '2026-11-01T10:00:00Z' })).toBe('inactive')
   })
 
-  it('has a Turkish label for every status', () => {
-    expect(STATUS_LABEL).toEqual({ inactive: 'Devre dışı', pending: 'Davet bekliyor', active: 'Aktif' })
+  it('has a label for every status', () => {
+    expect(STATUS_LABEL).toEqual({ inactive: 'Inactive', pending: 'Invite pending', active: 'Active' })
   })
 })
 
@@ -61,5 +61,33 @@ describe('matchesQuery', () => {
 
   it('copes with missing fields', () => {
     expect(matchesQuery({ ...row, fullName: null, phone: null }, 'ornek')).toBe(true)
+  })
+})
+
+describe('the flat owner', () => {
+  const today = '2026-12-10'
+  const saved = { fullName: 'Mehmet Owner', address: '5 Sea Road', phone: null, email: 'mehmet@example.com', nationalId: '10000000146' }
+  const ownerLivesThere = { relation: 'owner' as const, startDate: '2020-01-01', endDate: null, fullName: 'Ayşe Kaya', email: 'ayse@ornek.com' }
+
+  it('fills the form from the saved details first', () => {
+    expect(ownerPrefill(saved, [ownerLivesThere], today)).toEqual({ ownerName: 'Mehmet Owner', ownerAddress: '5 Sea Road', ownerPhone: '', ownerEmail: 'mehmet@example.com', ownerNationalId: '10000000146' })
+  })
+
+  it('then from an owner who lives there now (never from a tenant or a past owner)', () => {
+    expect(ownerPrefill(undefined, [ownerLivesThere], today)).toEqual({ ownerName: 'Ayşe Kaya', ownerAddress: '', ownerPhone: '', ownerEmail: 'ayse@ornek.com', ownerNationalId: '' })
+    expect(ownerPrefill(undefined, [{ ...ownerLivesThere, relation: 'tenant' }], today).ownerName).toBe('')
+    expect(ownerPrefill(undefined, [{ ...ownerLivesThere, endDate: '2025-01-01' }], today).ownerName).toBe('')
+  })
+
+  it('stores empty text as "no value" and trims the rest', () => {
+    expect(toOwnerInput({ ownerName: ' Mehmet ', ownerAddress: ' 5 Sea Road ', ownerPhone: '  ', ownerEmail: 'm@example.com', ownerNationalId: '100 000 001 46' })).toEqual({
+      fullName: 'Mehmet', address: '5 Sea Road', phone: null, email: 'm@example.com', nationalId: '10000000146',
+    })
+  })
+
+  it('has English messages for database errors', () => {
+    expect(residentErrorMessage({ code: '42501' })).toBe('You are not allowed to do this.')
+    expect(residentErrorMessage({ code: '23514' })).toMatch(/not valid/)
+    expect(residentErrorMessage(null)).toMatch(/could not be saved/)
   })
 })

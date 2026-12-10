@@ -42,7 +42,7 @@ BREAKS = [
  ('S02', 'the admin invite does not ask for the name', ADM + 'lib/schemas.ts', "pick({ fullName: true, email: true, phone: true })", "pick({ email: true, phone: true })", T_SCH),
  ('S03', 'the admin invite does not ask for the e-mail', ADM + 'lib/schemas.ts', "pick({ fullName: true, email: true, phone: true })", "pick({ fullName: true, phone: true })", T_SCH),
  ('S04', 'the invite link message does not say "as an admin"', 'src/features/admin/lib/invite-message.ts', "options.admin ? 'bina yönetimi portalına yönetici olarak davet edildiniz'", "options.admin ? 'bina yönetimi portalına davet edildiniz'", T_LIB),
- ('S05', 'the link dialog does not say "as an admin"', LNK, "{admin ? ' (yönetici olarak)' : ''}", "{''}", T_PAGE),
+ ('S05', 'the link dialog does not say "as an admin"', LNK, "{admin ? ' (as an admin)' : ''}", "{''}", T_PAGE),
  # ---- the page ----
  ('P01', 'a pending admin is not noticed', PAGE, "const pending = a.isActive && a.activatedAt === null", "const pending = false", T_PAGE),
  ('P02', 'a switched-off admin shows "Etkin" or nothing', PAGE, "{!a.isActive && <Badge variant=\"destructive\">Hesap devre dışı</Badge>}", "", T_PAGE),

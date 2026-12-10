@@ -24,7 +24,7 @@ const row = (over: Partial<AdminPaymentRow> = {}): AdminPaymentRow => ({
 const unit = (id: string, doorNo: string): UnitRow => ({ id, blockId: 'b1', doorNo, floor: null, type: 'daire', grossM2: null, landShare: null, status: 'active', residencies: [] })
 const resident = (over: Partial<ResidentRow>): ResidentRow => ({
   residencyId: 'r', relation: 'owner', startDate: '2025-01-01', endDate: null, unitId: 'u1', doorNo: '1', blockName: 'A Blok', profileId: 'p', fullName: 'Kişi', email: null,
-  phone: null, isActive: true, kvkkConsentAt: '2026-01-01T00:00:00Z', ...over,
+  phone: null, phoneVerifiedAt: null, isActive: true, kvkkConsentAt: '2026-01-01T00:00:00Z', ...over,
 })
 const RESIDENTS: ResidentRow[] = [
   resident({ residencyId: 'r1', profileId: 'p-owner', fullName: 'Mehmet Malik', relation: 'owner' }),

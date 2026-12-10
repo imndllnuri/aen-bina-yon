@@ -15,6 +15,10 @@ export const TABLE_LABEL: Record<string, string> = {
   transfer_notices: 'Havale bildirimi',
   units: 'Daire',
   unit_residents: 'Sakin kaydı',
+  unit_owner_contacts: 'Flat owner details',
+  unit_businesses: 'Store details',
+  staff_members: 'Staff member',
+  staff_assignments: 'Staff site and role',
   announcements: 'Duyuru',
   requests: 'Talep',
   site_members: 'Yönetici',
@@ -39,7 +43,7 @@ const FIELD_LABEL: Record<string, string> = {
   karar_no: 'Karar no', karar_date: 'Karar tarihi', created_by: 'Oluşturan', created_at: 'Oluşturulma', site_id: 'Site', company_id: 'Firma', batch_id: 'Toplu işlem',
   charge_type_id: 'Borç türü', recurring_plan_id: 'Aylık plan', day_of_month: 'Ayın günü', target: 'Hedef', note: 'Not', file_path: 'Dosya', payment_id: 'Ödeme',
   person: 'Kişi', type_: 'Tür', resend_count: 'Yeniden gönderim', last_resent_at: 'Son yeniden gönderim', rated_at: 'Puan zamanı', installments: 'Taksit', logo_url: 'Logo',
-  il: 'İl', ilce: 'İlçe',
+  il: 'İl', ilce: 'İlçe', full_name: 'Full name', national_id: 'National ID', business_name: 'Business name', is_active: 'Active',
 }
 export const fieldLabel = (key: string) => FIELD_LABEL[key] ?? key
 
@@ -103,6 +107,13 @@ export function summarize(row: AuditLike): string {
       return `Daire ${str(d.door_no)}`.trim()
     case 'unit_residents':
       return `${RELATION_LABEL[str(d.relation)] ?? str(d.relation)}${str(d.start_date) ? ` · başlangıç ${formatDate(str(d.start_date))}` : ''}`
+    case 'unit_owner_contacts':
+    case 'staff_members':
+      return str(d.full_name)
+    case 'unit_businesses':
+      return str(d.business_name)
+    case 'staff_assignments':
+      return str(d.role)
     case 'announcements':
     case 'requests':
       return str(d.title)

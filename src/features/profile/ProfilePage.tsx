@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { FormField } from '@/components/FormField'
@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { fetchAdminSites } from '@/features/admin/api'
 import { adminKeys } from '@/features/admin/queries'
 import { CheckboxField } from '@/features/admin/components/CheckboxField'
+import { PhoneVerification } from '@/features/phone/components/PhoneVerification'
 import { fetchMyUnits } from '@/features/resident/api'
 import { relationLabel, unitLabel } from '@/features/resident/lib/unit-label'
 import { residentKeys, useUserId } from '@/features/resident/queries'
@@ -31,11 +32,13 @@ function ContactCard({ userId, profile, authEmail }: { userId: string; profile: 
     register,
     handleSubmit,
     reset,
+    control,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<ContactValues>({
     resolver: zodResolver(contactSchema),
     defaultValues: { fullName: profile.fullName ?? '', phone: profile.phone ?? '' },
   })
+  const phone = useWatch({ control, name: 'phone' })
   const onSubmit = async (values: ContactValues) => {
     setError(null)
     try {
@@ -63,6 +66,7 @@ function ContactCard({ userId, profile, authEmail }: { userId: string; profile: 
               {(props) => <Input {...props} {...register('phone')} maxLength={30} autoComplete="tel" inputMode="tel" />}
             </FormField>
           </div>
+          <PhoneVerification profileId={userId} phone={phone} savedPhone={profile.phone} verifiedAt={profile.phoneVerifiedAt} onVerified={() => refresh()} />
           <FormField id="pf-email" label="E-posta" hint="Giriş adresinizdir. Değiştirmek için yönetimle iletişime geçin.">
             {(props) => <Input {...props} value={profile.email ?? authEmail} readOnly disabled type="email" />}
           </FormField>

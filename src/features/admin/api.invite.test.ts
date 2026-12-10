@@ -49,8 +49,8 @@ describe('the calls to the invite function', () => {
     client.functions.invoke.mockImplementation(() => Promise.reject(new TypeError('Failed to fetch')))
     expect(await requestAdminLink('s1', 'p9')).toEqual({ ok: false, error: 'failed' })
   })
-  it('has the Turkish messages for the resident invite codes too', () => {
-    expect(inviteErrorMessage('already_linked')).toMatch(/dairede zaten/)
-    expect(inviteErrorMessage('zzz')).toMatch(/şu anda yapılamadı/)
+  it('has the messages for the resident invite codes too', () => {
+    expect(inviteErrorMessage('already_linked')).toMatch(/already registered in this flat/)
+    expect(inviteErrorMessage('zzz')).toMatch(/could not be done right now/)
   })
 })

@@ -13,11 +13,11 @@ describe('contactSchema (the same rule as the admin uses for a resident)', () =>
     expect(contactSchema.safeParse({ fullName: '  Ayşe Kaya  ', phone: '+90 532 000 00 00' }).success).toBe(true)
   })
   it('wants a name of 2 to 200 characters', () => {
-    expect(messages(contactSchema, { fullName: '', phone: '' })).toEqual(['Ad soyad en az 2 karakter olmalı.'])
-    expect(messages(contactSchema, { fullName: 'A', phone: '' })).toEqual(['Ad soyad en az 2 karakter olmalı.'])
-    expect(messages(contactSchema, { fullName: '   ', phone: '' })).toEqual(['Ad soyad en az 2 karakter olmalı.'])
+    expect(messages(contactSchema, { fullName: '', phone: '' })).toEqual(['The full name must be at least 2 characters.'])
+    expect(messages(contactSchema, { fullName: 'A', phone: '' })).toEqual(['The full name must be at least 2 characters.'])
+    expect(messages(contactSchema, { fullName: '   ', phone: '' })).toEqual(['The full name must be at least 2 characters.'])
     expect(contactSchema.safeParse({ fullName: 'A'.repeat(200), phone: '' }).success).toBe(true)
-    expect(messages(contactSchema, { fullName: 'A'.repeat(201), phone: '' })).toEqual(['En fazla 200 karakter yazabilirsiniz.'])
+    expect(messages(contactSchema, { fullName: 'A'.repeat(201), phone: '' })).toEqual(['You can write at most 200 characters.'])
   })
   it('refuses a phone that is not a phone number', () => {
     for (const bad of ['abc', '12', '0532-abc', '<script>']) expect(contactSchema.safeParse({ fullName: 'Ayşe Kaya', phone: bad }).success).toBe(false)

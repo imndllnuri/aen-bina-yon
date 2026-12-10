@@ -26,7 +26,7 @@ describe('fetchMyProfile', () => {
     })
     expect(client.from).toHaveBeenCalledWith('profiles')
     expect(callsTo(q.calls, 'eq')).toEqual([['id', 'u1']])
-    expect(String(callsTo(q.calls, 'select')[0]?.[0])).toBe('full_name, phone, email, kvkk_consent_at, kvkk_consent_version, notify_prefs')
+    expect(String(callsTo(q.calls, 'select')[0]?.[0])).toBe('full_name, phone, phone_verified_at, email, kvkk_consent_at, kvkk_consent_version, notify_prefs')
   })
   it('throws when there is no row, or the database refuses', async () => {
     client.from.mockReturnValue(stubQuery({ data: null }).query)

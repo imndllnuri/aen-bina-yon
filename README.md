@@ -52,6 +52,9 @@ use the **local** database unless you add `--remote`.
 | `supabase/migrations/0013_late_fees.sql` | the late-fee engine: two columns on `charges`, the formula `private.late_fee_amount`, `preview_late_fees` (writes nothing), `apply_late_fees`, guards on debts that have fee lines, a clearer bell text (see "Gecikme tazminatı" below) |
 | `supabase/migrations/0014_email.sql` | e-mail notifications: the private queue `email_outbox`, the trigger that queues one e-mail per bell message (money and announcements), the checks made again at send time, `email_claim_batch` / `email_finish` / `email_check_token` (service role only), the pg_cron timer, `save_email_settings` and `get_email_status` (see "E-posta bildirimleri" below) |
 | `supabase/migrations/0015_company_owners.sql` | the company owner: `company_owners`, owners are admins of every site, only an owner adds a site, owners are protected from site admins (see "Company owner and sites" below) |
+| `supabase/migrations/0016_unit_owner_contacts.sql` | the flat owner of a tenant: `unit_owner_contacts` (one contact record per flat: name, address, phone and/or e-mail; not an account). Only the admins of the site can read or change it; residents, the tenant too, see nothing |
+| `supabase/migrations/0017_stores_national_ids.sql` | stores and national IDs: `unit_businesses` (the business of a store or office unit: names, legal form, tax office and number, MERSIS, licence, contact, notes), `person_national_ids` (a resident's TC Kimlik No), `unit_owner_contacts.national_id`, the check `private.valid_national_id`, and the audit log keeps only the last two digits of a national ID. Admins only; residents see none of it |
+| `supabase/migrations/0018_phone_verification_staff.sql` | phone verification (a **mock** SMS code: `request_phone_code` returns the code, `verify_phone_code` checks it and marks `profiles.phone_verified_at`; a new number clears the mark) and staff: `staff_members` (company staff, records only, no account yet) and `staff_assignments` (site + role, one or more per person). Admins only (see "Staff and phone verification" below) |
 | `supabase/functions/invite-resident/` | Edge Function: an admin invites a resident and gets a one-time link (see below) |
 | `supabase/seed.sql` | Demo site: 2 blocks, 16 units (local `db reset` only) |
 | `supabase/tests/database/` | pgTAP tests: who can see and change what (RLS) |
@@ -557,7 +560,11 @@ the URL itself (`detectSessionInUrl: false`). The router is created only after t
 addresses of the members of your Supabase organization (other addresses fail with
 `email_address_not_authorized`) and sends at most 2 e-mails per hour. Custom templates are refused
 too, so `supabase/templates/*.html` are **not pushed**. **Before real residents are invited, set up
-custom SMTP** (Authentication → SMTP settings). Then un-comment the two template blocks in
+custom SMTP** (Authentication → SMTP settings).
+
+**Do not turn the two Turkish templates on yet.** They link to `/#/auth/onay?token_hash=…`, but no code in the app reads
+`token_hash` (nothing calls `verifyOtp`). With them on, invite and password-reset links would stop working. The default
+Supabase e-mails work. Reading `token_hash` has to be built first; only then un-comment the template blocks in
 `config.toml`, run `config diff`, and `config push`.
 
 **Testing links without sending e-mail** (local stack): create a link with the admin API, then open
@@ -582,22 +589,45 @@ reads the quote requests and contact messages, and is the only one who adds a si
   every older rule include them. `remove_site_admin` refuses to take an owner out.
 - A site admin who is not an owner **cannot** add a site, switch the owner's account off, change the owner's name or phone,
   or get a sign-in link for the owner (the invite function refuses).
-- Nobody writes `company_owners` from the browser. Set up the first owner by hand (never with `seed.sql`): create the user
-  in the dashboard (Authentication → Users → Add user, with a temporary password that the person changes on Profil), then:
+- Nobody writes `company_owners` from the browser. Set up the first owner by hand (never with `seed.sql`). The owner
+  comes in through an **invite**, so they choose their own password and accept the KVKK text; no password changes hands.
+  1. First the project needs custom SMTP (Brevo) in Authentication → Emails, so mail reaches people outside your team,
+     and Site URL = the portal address. Keep Supabase's **default** invite e-mail: the files in `supabase/templates/`
+     send a link the app cannot read yet (see "Free plan limits").
+  2. Authentication → Users → **Invite user** (the owner's e-mail). Copy the new user's id.
+  3. Right away, before the person opens the e-mail, run in the SQL Editor:
 
-  ```sql
-  with company as (
-    insert into public.companies (name) values ('<company name>') returning id
-  )
-  insert into public.company_owners (company_id, profile_id)
-  select company.id, '<user-uuid>' from company;
-  ```
+     ```sql
+     with company as (
+       insert into public.companies (name) values ('<company name>') returning id
+     )
+     insert into public.company_owners (company_id, profile_id)
+     select company.id, '<user-uuid>' from company;
+     ```
+
+  4. The person opens the link, sets a password, ticks KVKK and lands in the admin panel. They write their name on Profil.
 
 - A company **without** an owner (the demo) works as before, except that its site admins can no longer add sites.
 - **Rollout order:** apply `0015` and deploy `invite-resident` **before** publishing the new front end: signing in reads
   `company_owners`.
 - Still company-wide, not per site: bank accounts, due day, grace days and the late-fee rate.
 - Tests: `supabase/tests/database/15_company_owners.test.sql`, `scripts/dev/browser-s16.mjs`, breaks `scripts/dev/breaks/s16-*.py`.
+
+## Staff and phone verification
+
+- **Staff** (`/#/yonetim/staff`, sidebar "Staff"): people who work for the buildings (site manager, caretaker, cleaner, security,
+  gardener, technician, pool attendant, other). One person can work at several sites, with one or more roles at each.
+  Staff belong to the company: every admin of the company sees them; the sites and roles of a site are seen and changed by the
+  admins of that site. Staff are **records only**: no account, no sign-in, no `site_members` row, so nobody gets new rights.
+  Their own account (more rights than a resident) is designed later.
+- **Phone verification is a MOCK.** There is no SMS provider. `request_phone_code` answers with the code (`demo_code`) and the
+  page shows it as a "Demo SMS". Only a hash of the code is stored; a code works 10 minutes, 5 tries, one new code per 30 seconds.
+  A person verifies their own phone (Profil / Profilim); an admin can do it for a resident (Residents → Edit). **Before real use**,
+  send the code by SMS inside `request_phone_code` (or an Edge Function) and stop returning `demo_code`.
+- The full edit popup (Residents → pencil): personal details with phone verification, national ID, move-in date, and for a tenant
+  the owner of the flat or store, saved together.
+- Tests: `supabase/tests/database/18_phone_verification_staff.test.sql`, `src/features/staff/`, `src/features/phone/`,
+  `src/features/admin/StaffPage.test.tsx`.
 
 ## A copy for a customer (own domain)
 

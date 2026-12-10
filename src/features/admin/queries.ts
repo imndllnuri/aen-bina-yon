@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
 import { useAuthState } from '@/lib/auth'
-import { fetchAdminPayments, fetchAdminSites, fetchBatches, fetchBlocks, fetchChargeTypes, fetchCharges, fetchOwnedCompanies, fetchPlans, fetchResidents, fetchUnits, type ChargeFilters } from './api'
+import { fetchAdminPayments, fetchAdminSites, fetchBatches, fetchBlocks, fetchChargeTypes, fetchCharges, fetchBusinesses, fetchNationalIds, fetchOwnedCompanies, fetchOwnerContacts, fetchPlans, fetchResidents, fetchUnits, type ChargeFilters } from './api'
 
 export const adminKeys = {
   sites: (userId: string) => ['admin', 'sites', userId] as const,
@@ -9,6 +9,9 @@ export const adminKeys = {
   blocks: (siteId: string) => ['admin', 'blocks', siteId] as const,
   units: (siteId: string) => ['admin', 'units', siteId] as const,
   residents: (siteId: string) => ['admin', 'residents', siteId] as const,
+  ownerContacts: (siteId: string) => ['admin', 'owner-contacts', siteId] as const,
+  businesses: (siteId: string) => ['admin', 'businesses', siteId] as const,
+  nationalIds: () => ['admin', 'national-ids'] as const,
   chargeTypes: (companyId: string) => ['admin', 'charge-types', companyId] as const,
   // The site key alone is a prefix of every charges query, so invalidating it reloads them all.
   charges: (siteId: string, filters?: ChargeFilters) => (filters ? (['admin', 'charges', siteId, filters] as const) : (['admin', 'charges', siteId] as const)),
@@ -76,6 +79,10 @@ export function useRefreshSites() {
 export const useBlocks = (siteId: string) => useQuery({ queryKey: adminKeys.blocks(siteId), queryFn: () => fetchBlocks(siteId) })
 export const useUnits = (siteId: string) => useQuery({ queryKey: adminKeys.units(siteId), queryFn: () => fetchUnits(siteId) })
 export const useResidents = (siteId: string) => useQuery({ queryKey: adminKeys.residents(siteId), queryFn: () => fetchResidents(siteId) })
+export const useOwnerContacts = (siteId: string) =>
+  useQuery({ queryKey: adminKeys.ownerContacts(siteId), queryFn: () => fetchOwnerContacts(siteId) })
+export const useBusinesses = (siteId: string) => useQuery({ queryKey: adminKeys.businesses(siteId), queryFn: () => fetchBusinesses(siteId) })
+export const useNationalIds = () => useQuery({ queryKey: adminKeys.nationalIds(), queryFn: fetchNationalIds })
 
 /** After any change: reload what the pages show (units show residents, residents show units). */
 export function useRefreshSite(siteId: string) {
@@ -85,6 +92,9 @@ export function useRefreshSite(siteId: string) {
       queryClient.invalidateQueries({ queryKey: adminKeys.blocks(siteId) }),
       queryClient.invalidateQueries({ queryKey: adminKeys.units(siteId) }),
       queryClient.invalidateQueries({ queryKey: adminKeys.residents(siteId) }),
+      queryClient.invalidateQueries({ queryKey: adminKeys.ownerContacts(siteId) }),
+      queryClient.invalidateQueries({ queryKey: adminKeys.businesses(siteId) }),
+      queryClient.invalidateQueries({ queryKey: adminKeys.nationalIds() }),
     ])
   }, [queryClient, siteId])
 }

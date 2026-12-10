@@ -15,6 +15,8 @@ function client() {
 export interface MyProfile {
   fullName: string | null
   phone: string | null
+  /** When the phone was verified with an SMS code (0018); null: not verified */
+  phoneVerifiedAt: string | null
   email: string | null
   /** When the person accepted the KVKK notice, and which version. Null = no record. */
   kvkkAt: string | null
@@ -25,12 +27,12 @@ export interface MyProfile {
 export async function fetchMyProfile(userId: string): Promise<MyProfile> {
   const { data, error } = await client()
     .from('profiles')
-    .select('full_name, phone, email, kvkk_consent_at, kvkk_consent_version, notify_prefs')
+    .select('full_name, phone, phone_verified_at, email, kvkk_consent_at, kvkk_consent_version, notify_prefs')
     .eq('id', userId)
     .maybeSingle()
   if (error) throw error
   if (!data) throw new Error('profile not found')
-  return { fullName: data.full_name, phone: data.phone, email: data.email, kvkkAt: data.kvkk_consent_at, kvkkVersion: data.kvkk_consent_version, prefs: readPrefs(data.notify_prefs) }
+  return { fullName: data.full_name, phone: data.phone, phoneVerifiedAt: data.phone_verified_at, email: data.email, kvkkAt: data.kvkk_consent_at, kvkkVersion: data.kvkk_consent_version, prefs: readPrefs(data.notify_prefs) }
 }
 
 /** Name and phone. An empty phone is saved as "no phone". */

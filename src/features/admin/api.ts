@@ -204,6 +204,8 @@ export interface ResidentRow {
   fullName: string | null
   email: string | null
   phone: string | null
+  /** When the phone was verified with an SMS code (0018); null: not verified */
+  phoneVerifiedAt: string | null
   isActive: boolean
   /** Null until the person finished the invite page (the page records the KVKK consent last). */
   kvkkConsentAt: string | null
@@ -212,7 +214,7 @@ export interface ResidentRow {
 export async function fetchResidents(siteId: string): Promise<ResidentRow[]> {
   const { data, error } = await client()
     .from('unit_residents')
-    .select('id, relation, start_date, end_date, unit_id, profile_id, profiles!inner(id, full_name, email, phone, is_active, kvkk_consent_at), units!inner(id, door_no, archived_at, blocks!inner(id, name, site_id))')
+    .select('id, relation, start_date, end_date, unit_id, profile_id, profiles!inner(id, full_name, email, phone, phone_verified_at, is_active, kvkk_consent_at), units!inner(id, door_no, archived_at, blocks!inner(id, name, site_id))')
     .eq('units.blocks.site_id', siteId)
   if (error) throw error
   return data
@@ -228,6 +230,7 @@ export async function fetchResidents(siteId: string): Promise<ResidentRow[]> {
       fullName: row.profiles.full_name,
       email: row.profiles.email,
       phone: row.profiles.phone,
+      phoneVerifiedAt: row.profiles.phone_verified_at,
       isActive: row.profiles.is_active,
       kvkkConsentAt: row.profiles.kvkk_consent_at,
     }))
@@ -254,6 +257,118 @@ export async function endResidency(residencyId: string, endDate: string): Promis
 /** "Daireden çıkar": removes the row. For people who moved out, prefer endResidency (keeps history). */
 export async function deleteResidency(residencyId: string): Promise<void> {
   const { error } = await client().from('unit_residents').delete().eq('id', residencyId)
+  if (error) throw error
+}
+
+// ---------------------------------------------------------------------------
+// Flat owner details (migration 0016). A contact record per flat, not an account:
+// the owner of a rented flat often lives elsewhere and never signs in. Only admins can read it.
+// ---------------------------------------------------------------------------
+export interface OwnerContact {
+  unitId: string
+  fullName: string
+  address: string
+  phone: string | null
+  email: string | null
+  /** TC Kimlik No (migration 0017), optional */
+  nationalId: string | null
+}
+
+export interface OwnerContactInput {
+  fullName: string
+  address: string
+  phone: string | null
+  email: string | null
+  nationalId: string | null
+}
+
+/** The owner details of every flat of a site, by unit id. */
+export async function fetchOwnerContacts(siteId: string): Promise<Map<string, OwnerContact>> {
+  const { data, error } = await client()
+    .from('unit_owner_contacts')
+    .select('unit_id, full_name, address, phone, email, national_id, units!inner(blocks!inner(site_id))')
+    .eq('units.blocks.site_id', siteId)
+  if (error) throw error
+  return new Map(
+    data.map((row) => [
+      row.unit_id,
+      { unitId: row.unit_id, fullName: row.full_name, address: row.address, phone: row.phone, email: row.email, nationalId: row.national_id },
+    ]),
+  )
+}
+
+/**
+ * Save the owner details of a flat (one record per flat: change it if it exists, add it if not).
+ * Not an upsert on purpose: the browser may not UPDATE unit_id (column grant), and an upsert would try.
+ */
+export async function saveOwnerContact(unitId: string, input: OwnerContactInput): Promise<void> {
+  const values = { full_name: input.fullName, address: input.address, phone: input.phone, email: input.email, national_id: input.nationalId }
+  const { data, error } = await client().from('unit_owner_contacts').update(values).eq('unit_id', unitId).select('unit_id')
+  if (error) throw error
+  if (data.length > 0) return
+  const { error: insertError } = await client().from('unit_owner_contacts').insert({ unit_id: unitId, ...values })
+  if (insertError) throw insertError
+}
+
+// ---------------------------------------------------------------------------
+// National ID numbers of residents (migration 0017). Admins only: residents cannot read this table.
+// ---------------------------------------------------------------------------
+/** Every national ID this admin may read, by person. (RLS decides which rows come back.) */
+export async function fetchNationalIds(): Promise<Map<string, string>> {
+  const { data, error } = await client().from('person_national_ids').select('profile_id, national_id')
+  if (error) throw error
+  return new Map(data.map((row) => [row.profile_id, row.national_id]))
+}
+
+/** Set (or with null: remove) the national ID of a person. */
+export async function saveNationalId(profileId: string, nationalId: string | null): Promise<void> {
+  if (nationalId === null) {
+    const { error } = await client().from('person_national_ids').delete().eq('profile_id', profileId)
+    if (error) throw error
+    return
+  }
+  const { data, error } = await client().from('person_national_ids').update({ national_id: nationalId }).eq('profile_id', profileId).select('profile_id')
+  if (error) throw error
+  if (data.length > 0) return
+  const { error: insertError } = await client().from('person_national_ids').insert({ profile_id: profileId, national_id: nationalId })
+  if (insertError) throw insertError
+}
+
+// ---------------------------------------------------------------------------
+// The business of a store or office unit (migration 0017). Admins only.
+// ---------------------------------------------------------------------------
+type BusinessRow = Database['public']['Tables']['unit_businesses']['Row']
+export type BusinessFields = Omit<BusinessRow, 'id' | 'unit_id' | 'created_at' | 'updated_at'>
+export interface Business extends BusinessFields {
+  unitId: string
+}
+
+const BUSINESS_COLUMNS =
+  'unit_id, business_name, legal_name, category, legal_form, operated_by, tax_office, tax_number, mersis_no, trade_registry_no, license_no, license_date, phone, email, website, contact_name, contact_phone, opening_hours, started_on, notes, units!inner(blocks!inner(site_id))'
+
+/** The business details of every store of a site, by unit id. */
+export async function fetchBusinesses(siteId: string): Promise<Map<string, Business>> {
+  const { data, error } = await client().from('unit_businesses').select(BUSINESS_COLUMNS).eq('units.blocks.site_id', siteId)
+  if (error) throw error
+  return new Map(
+    data.map(({ units: _units, unit_id, ...fields }) => {
+      void _units
+      return [unit_id, { unitId: unit_id, ...fields }]
+    }),
+  )
+}
+
+/** Save the business of a store (change it if it exists, add it if not; same reason as saveOwnerContact). */
+export async function saveBusiness(unitId: string, fields: BusinessFields): Promise<void> {
+  const { data, error } = await client().from('unit_businesses').update(fields).eq('unit_id', unitId).select('unit_id')
+  if (error) throw error
+  if (data.length > 0) return
+  const { error: insertError } = await client().from('unit_businesses').insert({ unit_id: unitId, ...fields })
+  if (insertError) throw insertError
+}
+
+export async function deleteBusiness(unitId: string): Promise<void> {
+  const { error } = await client().from('unit_businesses').delete().eq('unit_id', unitId)
   if (error) throw error
 }
 
@@ -303,17 +418,17 @@ export const inviteAdmin = (input: { siteId: string; email: string; fullName: st
 /** A fresh sign-in link for an admin of the site who has not finished the invite page yet. */
 export const requestAdminLink = (siteId: string, profileId: string) => callInviteFunction({ action: 'admin-link', siteId, profileId })
 
-/** Turkish messages for the codes the function can answer with. */
+/** Messages for the codes the function can answer with. */
 export const inviteErrorMessages: Record<string, string> = {
-  forbidden: 'Bu işlem için yetkiniz yok.',
-  unit_not_found: 'Bu daire bulunamadı ya da arşivlenmiş.',
-  already_linked: 'Bu kişi bu dairede zaten aynı ilişkiyle kayıtlı.',
-  email_in_use_elsewhere: 'Bu e-posta adresi başka bir hesapta kullanılıyor. Lütfen farklı bir adres deneyin.',
-  account_inactive: 'Bu kişinin hesabı devre dışı. Önce hesabı yeniden etkinleştirin.',
-  already_active: 'Bu kişi hesabını zaten etkinleştirmiş. Şifresini kendisi e-posta ile yenileyebilir.',
-  invalid_request: 'Girilen bilgiler geçerli değil. Lütfen kontrol edin.',
-  origin_not_allowed: 'Bu adresten davet gönderilemez.',
-  failed: 'İşlem şu anda yapılamadı. Lütfen biraz sonra tekrar deneyin.',
+  forbidden: 'You are not allowed to do this.',
+  unit_not_found: 'This flat was not found, or it is archived.',
+  already_linked: 'This person is already registered in this flat with the same relationship.',
+  email_in_use_elsewhere: 'This e-mail address is used by another account. Please try a different address.',
+  account_inactive: 'This person\'s account is inactive. Activate the account again first.',
+  already_active: 'This person has already activated their account. They can reset their password by e-mail themselves.',
+  invalid_request: 'The information is not valid. Please check it.',
+  origin_not_allowed: 'Invites cannot be sent from this address.',
+  failed: 'This could not be done right now. Please try again a little later.',
 }
 export const inviteErrorMessage = (code: string) => inviteErrorMessages[code] ?? inviteErrorMessages.failed
 

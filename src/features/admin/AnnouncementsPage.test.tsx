@@ -23,7 +23,7 @@ const ann = (id: string, title: string, over: Partial<AdminAnnouncement> = {}): 
 })
 const unit = (id: string, blockId: string, doorNo: string): UnitRow => ({ id, blockId, doorNo, floor: null, type: 'konut', grossM2: null, landShare: null, status: 'occupied', residencies: [] })
 const resident = (profileId: string, fullName: string, unitId: string, doorNo: string, over: Partial<ResidentRow> = {}): ResidentRow => ({
-  residencyId: `r-${profileId}`, relation: 'owner', startDate: '2025-01-01', endDate: null, unitId, doorNo, blockName: 'A Blok', profileId, fullName, email: null, phone: null, isActive: true, kvkkConsentAt: '2026-01-01T00:00:00Z', ...over,
+  residencyId: `r-${profileId}`, relation: 'owner', startDate: '2025-01-01', endDate: null, unitId, doorNo, blockName: 'A Blok', profileId, fullName, email: null, phone: null, phoneVerifiedAt: null, isActive: true, kvkkConsentAt: '2026-01-01T00:00:00Z', ...over,
 })
 
 const LIST = [

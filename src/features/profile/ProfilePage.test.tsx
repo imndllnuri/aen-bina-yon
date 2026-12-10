@@ -13,10 +13,12 @@ const admin = vi.hoisted(() => ({ fetchAdminSites: vi.fn() }))
 vi.mock('@/features/admin/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/features/admin/api')>()), ...admin }))
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn() }))
 vi.mock('sonner', () => ({ toast }))
+const phoneApi = vi.hoisted(() => ({ requestPhoneCode: vi.fn(), verifyPhoneCode: vi.fn() }))
+vi.mock('@/features/phone/api', () => phoneApi)
 
 const plain = (s: string | null) => (s ?? '').replace(/\u00a0/g, ' ')
 const profile = (over: Partial<MyProfile> = {}): MyProfile => ({
-  fullName: 'Ayşe Kaya', phone: '0532 111 22 33', email: 'ayse@ornek.com', kvkkAt: '2026-11-12T08:30:00Z', kvkkVersion: 'v1', prefs: {}, ...over,
+  fullName: 'Ayşe Kaya', phone: '0532 111 22 33', phoneVerifiedAt: null, email: 'ayse@ornek.com', kvkkAt: '2026-11-12T08:30:00Z', kvkkVersion: 'v1', prefs: {}, ...over,
 })
 const open = (roles: ('admin' | 'resident')[] = ['resident']) =>
   renderRoutes([{ path: '/profil', element: <ProfilePage /> }], { path: '/profil', authState: signedInState(roles, 'kisi@ornek.com') })
@@ -78,8 +80,8 @@ describe('Kişisel bilgiler', () => {
     await user.clear(screen.getByLabelText('Telefon'))
     await user.type(screen.getByLabelText('Telefon'), 'abc')
     await user.click(screen.getAllByRole('button', { name: 'Kaydet' })[0] as HTMLElement)
-    expect(await screen.findByText('Ad soyad en az 2 karakter olmalı.')).toBeInTheDocument()
-    expect(screen.getByText(/Geçerli bir telefon numarası yazın/)).toBeInTheDocument()
+    expect(await screen.findByText('The full name must be at least 2 characters.')).toBeInTheDocument()
+    expect(screen.getByText(/Write a valid phone number/)).toBeInTheDocument()
     expect(api.saveMyContact).not.toHaveBeenCalled()
   })
   it('shows the refusal in Turkish', async () => {
@@ -91,6 +93,28 @@ describe('Kişisel bilgiler', () => {
     await user.click(screen.getAllByRole('button', { name: 'Kaydet' })[0] as HTMLElement)
     expect(await screen.findByText(/Bu işlem için yetkiniz yok/)).toBeInTheDocument()
     expect(toast.success).not.toHaveBeenCalled()
+  })
+})
+
+describe('Phone verification on the own profile (mock SMS)', () => {
+  it('a person verifies their own phone; the profile is read again', async () => {
+    phoneApi.requestPhoneCode.mockResolvedValue({ ok: true, phone: '0532 111 22 33', expiresAt: 'x', demoCode: '654321' })
+    phoneApi.verifyPhoneCode.mockResolvedValue({ ok: true, phone: '0532 111 22 33', verifiedAt: 'now' })
+    const user = userEvent.setup()
+    open()
+    await user.click(await screen.findByRole('button', { name: 'Send SMS code' }))
+    expect(phoneApi.requestPhoneCode).toHaveBeenCalledWith('user-1', '0532 111 22 33')
+    expect(await screen.findByText('654321')).toBeInTheDocument()
+    const reads = api.fetchMyProfile.mock.calls.length
+    await user.type(screen.getByLabelText('Code from the SMS'), '654321')
+    await user.click(screen.getByRole('button', { name: 'Verify' }))
+    await waitFor(() => expect(api.fetchMyProfile.mock.calls.length).toBeGreaterThan(reads))
+  })
+  it('shows "Verified" for a verified phone (the same for an admin)', async () => {
+    api.fetchMyProfile.mockResolvedValue(profile({ phoneVerifiedAt: '2026-12-01T10:00:00Z' }))
+    open(['admin'])
+    expect(await screen.findByText('Verified')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Send SMS code' })).not.toBeInTheDocument()
   })
 })
 

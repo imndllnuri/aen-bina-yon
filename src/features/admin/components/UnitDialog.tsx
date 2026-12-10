@@ -18,6 +18,8 @@ interface UnitDialogProps {
   onOpenChange: (open: boolean) => void
   blocks: BlockRow[]
   defaultBlockId?: string
+  /** For a new unit: the type to start with ("dukkan" from the "Add store" button). */
+  defaultType?: string
   unit?: UnitRow
   onSaved: () => Promise<void>
 }
@@ -34,7 +36,7 @@ export function UnitDialog(props: UnitDialogProps) {
   )
 }
 
-function UnitForm({ onOpenChange, blocks, defaultBlockId, unit, onSaved }: UnitDialogProps) {
+function UnitForm({ onOpenChange, blocks, defaultBlockId, defaultType, unit, onSaved }: UnitDialogProps) {
   const [error, setError] = useState<string | null>(null)
   const {
     register,
@@ -52,7 +54,7 @@ function UnitForm({ onOpenChange, blocks, defaultBlockId, unit, onSaved }: UnitD
           landShare: numberText(unit.landShare),
           status: unit.status,
         }
-      : { ...emptyUnitForm, blockId: defaultBlockId ?? blocks[0]?.id ?? '' },
+      : { ...emptyUnitForm, blockId: defaultBlockId ?? blocks[0]?.id ?? '', type: defaultType ?? emptyUnitForm.type },
   })
 
   const onSubmit = async (values: UnitFormValues) => {
