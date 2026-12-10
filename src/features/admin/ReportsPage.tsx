@@ -15,6 +15,7 @@ import { shiftDate } from '@/features/transfers/lib/lines'
 import { currentMonthIstanbul, formatDate, monthLabel, todayIstanbul } from '@/lib/format'
 import { formatKurus } from '@/lib/money'
 import type { AdminSite } from './api'
+import { SendReminderButton } from '@/features/reminders/SendReminderButton'
 import { ReportUnitPicker } from './components/ReportUnitPicker'
 import { SiteGate } from './components/SiteGate'
 import { chosenUnitIds, choiceText, WHOLE_SITE, type UnitChoiceState } from './lib/report-units'
@@ -89,6 +90,14 @@ function DebtsReport({ site, scope }: { site: AdminSite; scope: Scope }) {
   return (
     <ReportFrame
       scopeText={scope.text}
+      filters={
+        <SendReminderButton
+          siteId={site.id}
+          units={scope.units}
+          label={scope.units ? 'Send payment reminder to these units' : 'Send payment reminder to all'}
+          scopeText={scope.units ? scope.text : 'every unit with overdue payments'}
+        />
+      }
       id="borclar"
       site={site}
       sheet={sheet}

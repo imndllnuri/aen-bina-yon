@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { todayIstanbul } from '@/lib/format'
 import { archiveUnit, deleteBlock, type AdminSite, type BlockRow, type UnitRow } from './api'
 import { BlockDialog } from './components/BlockDialog'
+import { SendReminderButton } from '@/features/reminders/SendReminderButton'
 import { BusinessDialog, type BusinessTarget } from './components/BusinessDialog'
 import { BulkUnitsDialog } from './components/BulkUnitsDialog'
 import { ConfirmDialog } from './components/ConfirmDialog'
@@ -269,6 +270,15 @@ function UnitsContent({ site }: { site: AdminSite }) {
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex justify-end gap-1">
+                              {residents.length > 0 && (
+                                <SendReminderButton
+                                  siteId={site.id}
+                                  units={[unit.id]}
+                                  iconOnly
+                                  label={`Send payment reminder to ${block.name} ${unit.doorNo}`}
+                                  scopeText={`${block.name} ${unit.doorNo}`}
+                                />
+                              )}
                               {isBusinessUnit(unit.type) && (
                                 <Button
                                   size="icon-sm"

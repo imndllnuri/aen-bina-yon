@@ -24,6 +24,7 @@ import { OwnerContactDialog, type OwnerTarget } from './components/OwnerContactD
 import { InviteDialog, type InviteDone } from './components/InviteDialog'
 import { InviteLinkDialog } from './components/InviteLinkDialog'
 import { ResidentEditDialog } from './components/ResidentEditDialog'
+import { SendReminderButton } from '@/features/reminders/SendReminderButton'
 import { SiteGate } from './components/SiteGate'
 import { canRequestLink, isCurrentResidency, matchesQuery, ownerPrefill, residentErrorMessage, residentStatus, STATUS_LABEL } from './lib/residents'
 import { isBusinessUnit } from './lib/schemas'
@@ -312,6 +313,13 @@ function ResidentsContent({ site }: { site: AdminSite }) {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
+                        <SendReminderButton
+                          siteId={site.id}
+                          units={[resident.unitId]}
+                          iconOnly
+                          label={`Send payment reminder to ${resident.blockName} ${resident.doorNo}`}
+                          scopeText={`${resident.blockName} ${resident.doorNo} (everyone who lives there now)`}
+                        />
                         <Button size="icon-sm" variant="ghost" aria-label={`Edit ${name}`} title="Edit all details" onClick={() => setEditing(resident)}>
                           <Pencil />
                         </Button>

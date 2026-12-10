@@ -174,6 +174,24 @@ describe('Genel Bakış (dashboard)', () => {
   })
 })
 
+describe('Genel Bakış: reminders', () => {
+  const openDash = () => renderRoutes([{ path: '/yonetim', element: <AdminDashboardPage /> }], { path: '/yonetim', authState: signedInState(['admin']) })
+  it('lists what needs attention, with the payment reminder for every overdue unit and one per debtor row', async () => {
+    openDash()
+    const box = await screen.findByRole('region', { name: 'Reminders' })
+    expect(plain(box.textContent)).toContain('1 unit has overdue payments (₺103,00).')
+    expect(plain(box.textContent)).toContain('3 bank transfer notices wait for your approval.')
+    expect(plain(box.textContent)).toContain('2 open requests from residents.')
+    expect(within(box).getByRole('button', { name: /Send payment reminder to all/ })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Send payment reminder to A Blok · 1' })).toBeInTheDocument()
+  })
+  it('says when nothing needs attention', async () => {
+    reports.fetchKpis.mockResolvedValue({ ...kpis, overdueUnits: 0, overdueKurus: 0, pendingNotices: 0, openRequests: 0 })
+    openDash()
+    expect(await screen.findByText('Nothing needs your attention right now.')).toBeInTheDocument()
+  })
+})
+
 describe('Raporlar', () => {
   const open = (path = '/yonetim/raporlar') => renderRoutes([{ path: '/yonetim/raporlar', element: <ReportsPage /> }], { path, authState: signedInState(['admin']) })
 

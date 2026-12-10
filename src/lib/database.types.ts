@@ -1110,6 +1110,9 @@ isOneToOne: false
 "save_recurring_plan":
 { Args: { "p_amount_kurus": number,"p_charge_type": string,"p_day": number,"p_description": string,"p_id": string,"p_karar_date": string,"p_karar_no": string,"p_name": string,"p_site": string,"p_split": string,"p_target": Json,"p_tenant_visible": boolean }; Returns: string
                            },
+"send_payment_reminders":
+{ Args: { "p_dry_run"?: boolean,"p_site": string,"p_units"?: (string)[] }; Returns: Json
+                           },
 "set_profile_active":
 { Args: { "p_active": boolean,"p_profile": string }; Returns: undefined
                            },

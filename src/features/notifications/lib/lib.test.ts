@@ -16,8 +16,11 @@ describe('safeInternalPath: a notification link is followed only when it is a pa
 })
 
 describe('kindLabel', () => {
-  it('names every kind in Turkish and shows an unknown kind as a plain notification', () => {
-    expect(Object.keys(KIND_LABEL)).toHaveLength(10)
+  it('names every kind and shows an unknown kind as a plain notification', () => {
+    expect(Object.keys(KIND_LABEL)).toHaveLength(15) // the same list as the database CHECK (0024)
+    expect(kindLabel('payment_due')).toBe('Payment due soon')
+    expect(kindLabel('payment_reminder')).toBe('Payment reminder')
+    expect(kindLabel('admin_overdue')).toBe('Overdue payments')
     expect(kindLabel('payment')).toBe('Ödeme')
     expect(kindLabel('havale_new')).toBe('Havale bildirimi')
     expect(kindLabel('request_new')).toBe('Yeni talep')
