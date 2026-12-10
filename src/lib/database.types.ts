@@ -707,6 +707,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"staff_payrolls": {
+                  Row: {
+                    "additions": number,"created_at": string,"employer_sgk": number | null,"employer_unemployment": number | null,"gross_pay": number,"id": string,"income_tax": number,"net_pay": number | null,"notes": string | null,"other_deductions": number,"paid_on": string | null,"period": string,"sgk_employee": number,"site_id": string,"staff_id": string,"stamp_tax": number,"status": string,"unemployment_employee": number,"updated_at": string,"work_days": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "additions"?: number,"created_at"?: string,"employer_sgk"?: number | null,"employer_unemployment"?: number | null,"gross_pay": number,"id"?: string,"income_tax"?: number,"net_pay"?: never,"notes"?: string | null,"other_deductions"?: number,"paid_on"?: string | null,"period": string,"sgk_employee"?: number,"site_id": string,"staff_id": string,"stamp_tax"?: number,"status"?: string,"unemployment_employee"?: number,"updated_at"?: string,"work_days"?: number
+                  }
+                  Update: {
+                    "additions"?: number,"created_at"?: string,"employer_sgk"?: number | null,"employer_unemployment"?: number | null,"gross_pay"?: number,"id"?: string,"income_tax"?: number,"net_pay"?: never,"notes"?: string | null,"other_deductions"?: number,"paid_on"?: string | null,"period"?: string,"sgk_employee"?: number,"site_id"?: string,"staff_id"?: string,"stamp_tax"?: number,"status"?: string,"unemployment_employee"?: number,"updated_at"?: string,"work_days"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "staff_payrolls_site_id_fkey"
+      columns: ["site_id"]
+isOneToOne: false
+      referencedRelation: "sites"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "staff_payrolls_staff_id_fkey"
+      columns: ["staff_id"]
+isOneToOne: false
+      referencedRelation: "staff_members"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"transfer_notices": {
                   Row: {
                     "amount": number,"created_at": string,"file_path": string,"id": string,"note": string | null,"payment_id": string | null,"profile_id": string | null,"reject_reason": string | null,"request_id": string,"reviewed_at": string | null,"reviewed_by": string | null,"sender_name": string,"sent_on": string,"status": string,"unit_id": string

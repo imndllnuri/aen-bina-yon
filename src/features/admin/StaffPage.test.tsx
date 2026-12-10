@@ -120,6 +120,20 @@ describe('Staff page', () => {
     await waitFor(() => expect(staffApi.deleteStaff).toHaveBeenCalledWith('st1'))
   })
 
+  it('links each person to their payroll', async () => {
+    open()
+    expect(await screen.findByRole('link', { name: 'Payroll of Ali Kaya' })).toHaveAttribute('href', '/yonetim/staff/st1/payroll')
+  })
+
+  it('explains why a person with payrolls cannot be deleted', async () => {
+    staffApi.deleteStaff.mockRejectedValue({ code: '23503' })
+    const user = userEvent.setup()
+    open()
+    await user.click(await screen.findByRole('button', { name: 'Delete Ali Kaya' }))
+    await user.click(await screen.findByRole('button', { name: 'Delete' }))
+    expect(await screen.findByText(/has payroll records/)).toBeInTheDocument()
+  })
+
   it('offers "try again" when loading fails', async () => {
     staffApi.fetchStaff.mockRejectedValue(new Error('network'))
     open()

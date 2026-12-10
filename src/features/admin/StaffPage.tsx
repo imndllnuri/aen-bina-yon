@@ -1,5 +1,6 @@
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Receipt, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { ErrorBlock, LoadingBlock } from '@/components/StateBlocks'
 import { Badge } from '@/components/ui/badge'
@@ -82,7 +83,7 @@ function StaffContent({ site }: { site: AdminSite }) {
                 <TableHead>Contact</TableHead>
                 <TableHead>Sites and roles</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead className="w-24 text-right">Actions</TableHead>
+                <TableHead className="w-32 text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -117,6 +118,11 @@ function StaffContent({ site }: { site: AdminSite }) {
                   </TableCell>
                   <TableCell className="align-top text-right">
                     <div className="flex justify-end gap-1">
+                      <Button asChild size="icon-sm" variant="ghost" aria-label={`Payroll of ${member.fullName}`} title="Payroll and payslips">
+                        <Link to={`/yonetim/staff/${member.id}/payroll`}>
+                          <Receipt />
+                        </Link>
+                      </Button>
                       <Button size="icon-sm" variant="ghost" aria-label={`Edit ${member.fullName}`} onClick={() => setTarget({ member })}>
                         <Pencil />
                       </Button>
@@ -144,7 +150,7 @@ function StaffContent({ site }: { site: AdminSite }) {
         open={removing !== null}
         onOpenChange={(open) => !open && setRemoving(null)}
         title="Delete this staff member?"
-        description={`${removing?.fullName ?? ''} is deleted with ALL their sites and roles, also at sites managed by other admins. To keep the history, edit them and untick “active” instead.`}
+        description={`${removing?.fullName ?? ''} is deleted with ALL their sites and roles, also at sites managed by other admins. A person with payrolls cannot be deleted. To keep the history, edit them and untick “active” instead.`}
         confirmLabel="Delete"
         destructive
         cancelLabel="Cancel"

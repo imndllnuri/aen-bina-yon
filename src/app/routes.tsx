@@ -21,6 +21,7 @@ import { AdminRequestDetailPage } from '@/features/admin/RequestDetailPage'
 import { AdminRequestsPage } from '@/features/admin/RequestsPage'
 import { ResidentsPage } from '@/features/admin/ResidentsPage'
 import { StaffPage } from '@/features/admin/StaffPage'
+import { StaffPayrollPage } from '@/features/admin/StaffPayrollPage'
 import { TransferApprovalsPage } from '@/features/admin/TransferApprovalsPage'
 import { UnitsPage } from '@/features/admin/UnitsPage'
 import { NotFound } from '@/features/NotFound'
@@ -111,6 +112,7 @@ export const routes: RouteObject[] = [
       { path: 'sakinler', element: <ResidentsPage /> },
       { path: 'yoneticiler', element: <AdminsPage /> },
       { path: 'staff', element: <StaffPage /> },
+      { path: 'staff/:staffId/payroll', element: <StaffPayrollPage /> },
       { path: 'gecikme-tazminati', element: <LateFeesPage /> },
       { path: 'borclandirma', element: <BorclandirmaPage /> },
       { path: 'tahsilatlar', element: <AdminPaymentsPage /> },

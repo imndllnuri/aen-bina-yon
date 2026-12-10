@@ -114,6 +114,8 @@ export function staffErrorMessage(error: unknown): string {
       return 'You are not allowed to do this (for example: that site is managed by another admin).'
     case '23505':
       return 'This person already has this role at that site.'
+    case '23503':
+      return 'This person has payroll records, so they cannot be deleted. Edit them and untick “active” instead.'
     case '23514':
       return 'A value is not valid. Please check the fields (for example the national ID number).'
     default:

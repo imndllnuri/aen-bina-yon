@@ -5,8 +5,9 @@ const row = (over: Partial<AuditLike>): AuditLike => ({ table: 'payments', actio
 const plain = (s: string) => s.replace(/\u00a0/g, ' ')
 
 describe('names', () => {
-  it('names every audited table (nineteen of them)', () => {
-    expect(Object.keys(TABLE_LABEL)).toHaveLength(19)
+  it('names every audited table (twenty of them)', () => {
+    expect(Object.keys(TABLE_LABEL)).toHaveLength(20)
+    expect(tableLabel('staff_payrolls')).toBe('Staff payroll')
     expect(tableLabel('site_contracts')).toBe('Management contract')
     expect(tableLabel('staff_members')).toBe('Staff member')
     expect(tableLabel('unit_owner_contacts')).toBe('Flat owner details')

@@ -1,23 +1,12 @@
-import { Document, Font, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
-import boldUrl from '@/assets/fonts/NotoSans-Bold.ttf?url'
-import regularUrl from '@/assets/fonts/NotoSans-Regular.ttf?url'
+import { Document, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
+import '@/lib/pdf-fonts'
 import { formatDate, formatDateTime, monthLabel } from '@/lib/format'
 import { formatKurus } from '@/lib/money'
 import { installmentsLabel, methodLabel, type Receipt } from './api'
 
 // The receipt (makbuz) PDF. This file is only loaded when somebody asks for a PDF (dynamic import),
 // because the PDF library is large.
-//
-// Noto Sans is embedded on purpose: the standard PDF fonts have no Turkish letters (İ ı Ş ş Ğ ğ ...).
-// Hyphenation is switched off: Turkish words must never be cut in the middle.
-Font.register({
-  family: 'NotoSans',
-  fonts: [
-    { src: regularUrl, fontWeight: 400 },
-    { src: boldUrl, fontWeight: 700 },
-  ],
-})
-Font.registerHyphenationCallback((word) => [word])
+// (The fonts are registered in @/lib/pdf-fonts.)
 
 const styles = StyleSheet.create({
   page: { fontFamily: 'NotoSans', fontSize: 10, padding: 40, color: '#1a2428' },

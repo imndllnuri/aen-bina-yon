@@ -56,6 +56,7 @@ use the **local** database unless you add `--remote`.
 | `supabase/migrations/0017_stores_national_ids.sql` | stores and national IDs: `unit_businesses` (the business of a store or office unit: names, legal form, tax office and number, MERSIS, licence, contact, notes), `person_national_ids` (a resident's TC Kimlik No), `unit_owner_contacts.national_id`, the check `private.valid_national_id`, and the audit log keeps only the last two digits of a national ID. Admins only; residents see none of it |
 | `supabase/migrations/0018_phone_verification_staff.sql` | phone verification (a **mock** SMS code: `request_phone_code` returns the code, `verify_phone_code` checks it and marks `profiles.phone_verified_at`; a new number clears the mark) and staff: `staff_members` (company staff, records only, no account yet) and `staff_assignments` (site + role, one or more per person). Admins only (see "Staff and phone verification" below) |
 | `supabase/migrations/0019_site_details_contracts.sql` | building facts on `sites` (neighbourhood, street, building number, postal code, floors, year built) and `site_contracts`: the management contract of each site (start and end date, optional monthly fee and notes; one per site). Contracts are admins only; residents read only the address facts of their own building |
+| `supabase/migrations/0020_staff_payroll.sql` | staff payroll (bordro): `staff_payrolls`, one row per staff member, site and month; amounts typed in from the accountant, `net_pay` calculated by the database; only the admins of that site see it; staff and sites with payrolls cannot be deleted (see "Staff and phone verification" below) |
 | `supabase/functions/invite-resident/` | Edge Function: an admin invites a resident and gets a one-time link (see below) |
 | `supabase/seed.sql` | Demo site: 2 blocks, 16 units (local `db reset` only) |
 | `supabase/tests/database/` | pgTAP tests: who can see and change what (RLS) |
@@ -625,6 +626,12 @@ reads the quote requests and contact messages, and is the only one who adds a si
   page shows it as a "Demo SMS". Only a hash of the code is stored; a code works 10 minutes, 5 tries, one new code per 30 seconds.
   A person verifies their own phone (Profil / Profilim); an admin can do it for a resident (Residents → Edit). **Before real use**,
   send the code by SMS inside `request_phone_code` (or an Edge Function) and stop returning `demo_code`.
+- **Payroll** (Staff → receipt icon, `/#/yonetim/staff/<id>/payroll`): one row per person, building and month. The amounts (gross pay,
+  additions, SGK and unemployment shares, income and stamp tax, other deductions, optional employer cost) come from the
+  accountant; nothing calculates tax. The database calculates the net pay. A Kapıcı at two buildings gets one payroll per building.
+  Salaries are seen only by the admins of the paying building (not by other admins of the company). The payslip (bordro) PDF is
+  made in the browser (`src/features/payroll/components/PayslipDocument.tsx`) and shows the FULL national ID (it is the
+  employee's own document); a draft is marked "DRAFT".
 - The full edit popup (Residents → pencil): personal details with phone verification, national ID, move-in date, and for a tenant
   the owner of the flat or store, saved together.
 - Tests: `supabase/tests/database/18_phone_verification_staff.test.sql`, `src/features/staff/`, `src/features/phone/`,
