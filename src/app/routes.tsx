@@ -1,16 +1,13 @@
 import type { RouteObject } from 'react-router'
-import { AdminLayout } from '@/app/layouts/AdminLayout'
 import { PublicLayout } from '@/app/layouts/PublicLayout'
-import { ResidentLayout } from '@/app/layouts/ResidentLayout'
-import { Login } from '@/features/auth/Login'
 import { NotFound } from '@/features/NotFound'
 import { CardPaymentOnly } from '@/features/resident/components/CardPaymentOnly'
 import { Home } from '@/features/public/Home'
 import { RequireRole } from '@/lib/auth-guard'
 import { lazyPage, page } from './lazy-page'
 
-// The home page, the login page and the layouts stay in the main file (the usual first pages); every other page is
-// downloaded only when it is opened (see lazy-page.tsx).
+// Only the public layout, the home page and the 404 page are in the main file. Every other page, the login pages and
+// the admin and resident layouts are downloaded when they are opened (see lazy-page.tsx).
 
 
 
@@ -58,6 +55,10 @@ const Kmk = lazyPage(() => import('@/features/public/legal/Kmk').then((m) => m.K
 const ServiceDetail = lazyPage(() => import('@/features/public/ServiceDetail').then((m) => m.ServiceDetail))
 const Services = lazyPage(() => import('@/features/public/Services').then((m) => m.Services))
 
+const AdminLayout = lazyPage(() => import('@/app/layouts/AdminLayout').then((m) => m.AdminLayout))
+const ResidentLayout = lazyPage(() => import('@/app/layouts/ResidentLayout').then((m) => m.ResidentLayout))
+const Login = lazyPage(() => import('@/features/auth/Login').then((m) => m.Login))
+
 /**
  * Route table (plan, section 15, step 8). Kept separate from the router so tests can
  * run the same routes in memory. Hash routing means no server rewrites are needed on
@@ -77,7 +78,7 @@ export const routes: RouteObject[] = [
       { path: '/cerez-politikasi', element: page(<Cookies />) },
       { path: '/mesafeli-satis', element: page(<DistanceSales />) },
       { path: '/kat-mulkiyeti-kanunu', element: page(<Kmk />) },
-      { path: '/giris', element: <Login /> },
+      { path: '/giris', element: page(<Login />) },
       { path: '/sifremi-unuttum', element: page(<ForgotPassword />) },
       { path: '/sifre-yenile', element: page(<SetPassword mode="recovery" />) },
       { path: '/auth/onay', element: page(<SetPassword mode="invite" />) },
@@ -86,7 +87,7 @@ export const routes: RouteObject[] = [
   {
     element: (
       <RequireRole role="resident">
-        <ResidentLayout />
+        {page(<ResidentLayout />)}
       </RequireRole>
     ),
     children: [
@@ -109,7 +110,7 @@ export const routes: RouteObject[] = [
     path: '/yonetim',
     element: (
       <RequireRole role="admin">
-        <AdminLayout />
+        {page(<AdminLayout />)}
       </RequireRole>
     ),
     children: [
