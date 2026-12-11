@@ -68,7 +68,7 @@ function BorclandirmaContent({ site }: { site: AdminSite }) {
           <TabsTrigger value="plans">Aylık planlar</TabsTrigger>
         </TabsList>
         <TabsContent value="charges" className="pt-3">
-          <ChargesTab site={site} blocks={blocks.data} types={types.data} />
+          <ChargesTab key={site.id} {...shared} />
         </TabsContent>
         <TabsContent value="batches" className="pt-3">
           <BatchesTab site={site} blocks={blocks.data} />

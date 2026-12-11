@@ -119,6 +119,44 @@ describe('Borçlar (the charge lines)', () => {
     await waitFor(() => expect(api.fetchCharges).toHaveBeenLastCalledWith('s1', { period: null, typeId: 't2', blockId: 'b1' }))
   })
 
+  describe('the people of the flats', () => {
+    const lives = (id: string, fullName: string, relation: 'owner' | 'tenant', endDate: string | null = null) => ({ id, relation, startDate: '2020-01-01', endDate, profileId: `p-${id}`, fullName, email: null })
+    beforeEach(() =>
+      api.fetchUnits.mockResolvedValue([
+        unit({ id: 'u1', doorNo: '1', residencies: [lives('r1', 'Ayşe Yıldız', 'owner'), lives('r2', 'Kemal Demir', 'tenant'), lives('r3', 'Eski Kiracı', 'tenant', '2025-01-01')] }),
+        unit({ id: 'u2', doorNo: '2', residencies: [lives('r4', 'Ali Kaya', 'tenant')] }),
+        unit({ id: 'u9', blockId: 'b2', doorNo: '9' }),
+      ]),
+    )
+
+    it('shows who lives in the flat now (owner and tenant), not who moved out', async () => {
+      open()
+      const first = (await screen.findByText('A Blok · 1')).closest('tr') as HTMLElement
+      expect(within(first).getByText('Ayşe Yıldız').textContent).toBe('Ayşe Yıldız Malik')
+      expect(within(first).getByText('Kemal Demir').textContent).toBe('Kemal Demir Kiracı')
+      expect(screen.queryByText(/Eski Kiracı/)).not.toBeInTheDocument()
+    })
+
+    it('a search by name asks the database for the lines of those flats only', async () => {
+      const user = userEvent.setup()
+      open()
+      await screen.findByText('A Blok · 1')
+      await user.type(screen.getByRole('searchbox', { name: 'Kişi ya da daire ara' }), 'yildiz')
+      await waitFor(() => expect(api.fetchCharges).toHaveBeenLastCalledWith('s1', { period: '2026-11-01', typeId: null, blockId: null, unitIds: ['u1'] }))
+      expect(await screen.findByText('A Blok · 1')).toBeInTheDocument()
+      expect(screen.queryByText('A Blok · 2')).not.toBeInTheDocument()
+    })
+
+    it('says when nobody fits, and asks the database nothing', async () => {
+      const user = userEvent.setup()
+      open()
+      await screen.findByText('A Blok · 1')
+      await user.type(screen.getByRole('searchbox', { name: 'Kişi ya da daire ara' }), 'zzz')
+      expect(await screen.findByText(/kimse ya da daire bulunamadı/)).toBeInTheDocument()
+      expect(api.fetchCharges).toHaveBeenCalledTimes(1)
+    })
+  })
+
   it('filters the list by status and by search words', async () => {
     const user = userEvent.setup()
     open()
@@ -127,11 +165,11 @@ describe('Borçlar (the charge lines)', () => {
     expect(screen.queryByText('A Blok · 1')).not.toBeInTheDocument()
     expect(screen.getByText('B Blok · 9')).toBeInTheDocument()
     await user.selectOptions(screen.getByLabelText('Durum'), 'all')
-    await user.type(screen.getByLabelText('Ara'), 'kasım')
+    await user.type(screen.getByLabelText('Ara (tür, açıklama)'), 'kasım')
     expect(screen.getByText('A Blok · 2')).toBeInTheDocument()
     expect(screen.queryByText('A Blok · 1')).not.toBeInTheDocument()
-    await user.clear(screen.getByLabelText('Ara'))
-    await user.type(screen.getByLabelText('Ara'), 'yakıt')
+    await user.clear(screen.getByLabelText('Ara (tür, açıklama)'))
+    await user.type(screen.getByLabelText('Ara (tür, açıklama)'), 'yakıt')
     expect(screen.getByText(/borç yok/)).toBeInTheDocument()
   })
 

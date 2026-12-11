@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { canSearch, personFilters, textPattern } from './resident-search'
+import type { UnitRow } from '../api'
+import { canSearch, matchingUnitIds, personFilters, textPattern } from './resident-search'
 
 const finds = (typed: string, value: string) => new RegExp(`^${textPattern(typed)}$`, 'iu').test(value)
 
@@ -48,4 +49,28 @@ it('canSearch: two letters, a block or a flat number', () => {
   expect(canSearch({ ...empty, text: 'ay' })).toBe(true)
   expect(canSearch({ ...empty, blockId: 'b1' })).toBe(true)
   expect(canSearch({ ...empty, doorNo: '7' })).toBe(true)
+})
+
+describe('matchingUnitIds', () => {
+  const blocks = new Map([['a', 'A Blok'], ['b', 'B Blok']])
+  const flat = (id: string, blockId: string, doorNo: string, ...names: string[]): UnitRow => ({
+    id, blockId, doorNo, floor: 1, type: 'konut', grossM2: null, landShare: null, status: 'occupied',
+    residencies: names.map((fullName, i) => ({ id: `${id}${i}`, relation: 'owner', startDate: '2020-01-01', endDate: fullName.startsWith('Eski') ? '2021-01-01' : null, profileId: `${id}${i}`, fullName, email: null })),
+  })
+  const units = [flat('a1', 'a', '1', 'Ayşe Demir', 'Ali Kaya'), flat('a12', 'a', '12', 'Ayşe Kaya'), flat('b1', 'b', '1', 'Banu Işık', 'Eski Sakin'), flat('b12', 'b', '12')]
+  const find = (text: string) => matchingUnitIds(text, units, blocks, '2026-12-11')
+
+  it.each([
+    ['ayse kaya', ['a12']], // one person, not two people of one flat
+    ['IŞIK', ['b1']],
+    ['A Blok 12', ['a12']],
+    ['b · 12', ['b12']], // a flat with nobody in it is found too
+    ['1', ['a1', 'b1']], // the door number, not 12
+    ['kaya 1', ['a1']],
+    ['eski', []],
+    ['(', null],
+    ['(*', []],
+    ['  ', null],
+    ['a', null],
+  ])('%s', (text, ids) => expect(find(text)).toEqual(ids))
 })

@@ -120,8 +120,9 @@ export function useRefreshAllSites() {
 
 export const useChargeTypes = (companyId: string) =>
   useQuery({ queryKey: adminKeys.chargeTypes(companyId), queryFn: () => fetchChargeTypes(companyId) })
-export const useCharges = (siteId: string, filters: ChargeFilters) =>
+export const useCharges = (siteId: string, filters: ChargeFilters, { enabled = true }: { enabled?: boolean } = {}) =>
   useQuery({
+    enabled,
     queryKey: adminKeys.charges(siteId, filters),
     queryFn: () => fetchCharges(siteId, filters),
     // Keep showing the old list while a filter change loads, so the table does not flash.

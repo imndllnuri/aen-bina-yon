@@ -1,3 +1,5 @@
+import { todayIstanbul } from '@/lib/format'
+import { currentResidents } from '../lib/resident-search'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Loader2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -36,6 +38,12 @@ export function SingleChargeDialog(props: SingleChargeDialogProps) {
       </DialogContent>
     </Dialog>
   )
+}
+
+/** " — Ayşe Kaya, Ali Kaya": the people who live there now, so the flat can be found by name. */
+const residentNames = (unit: UnitRow) => {
+  const names = currentResidents(unit, todayIstanbul()).map((r) => r.fullName ?? r.email)
+  return names.length > 0 ? ` — ${names.join(', ')}` : ''
 }
 
 function SingleChargeForm({ onOpenChange, site, blocks, units, types, onCreated }: SingleChargeDialogProps) {
@@ -116,6 +124,7 @@ function SingleChargeForm({ onOpenChange, site, blocks, units, types, onCreated 
               {sortedUnits.map((unit) => (
                 <option key={unit.id} value={unit.id}>
                   {blockName.get(unit.blockId)} · {unit.doorNo}
+                  {residentNames(unit)}
                 </option>
               ))}
             </NativeSelect>

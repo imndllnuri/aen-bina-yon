@@ -1,3 +1,6 @@
+import type { UnitRow } from '../api'
+import { isCurrentResidency } from './residents'
+
 // Turns what an admin types into filters the database understands. Pure functions, so they are easy to test.
 
 /** i, ı, İ and I count as the same letter, and so do s/ş, g/ğ ...: "yildiz" finds "Yıldız", "ISIK" finds "Işık". */
@@ -49,3 +52,37 @@ export interface ResidentSearch {
 /** A site can have hundreds of people, so nothing is listed until the search says who or which flat. */
 export const canSearch = (search: Pick<ResidentSearch, 'text' | 'blockId' | 'doorNo'>) =>
   search.text.trim().length >= 2 || search.blockId !== null || search.doorNo.trim() !== ''
+
+/** More flats than this is not "finding a person": the search must say more. */
+export const MAX_UNIT_MATCHES = 150
+
+/** The people who live in a flat today (a person who is owner and tenant at once is there twice). */
+export const currentResidents = (unit: Pick<UnitRow, 'residencies'>, today: string) => unit.residencies.filter((r) => isCurrentResidency(r, today))
+
+/**
+ * The flats of one site that fit the text: by the name or e-mail of a person who lives there today, or by the flat itself
+ * ("N Blok 41"). Every word must fit. A number is the exact door number, and one letter is the letter of a block.
+ * Null: nothing to search yet.
+ */
+export function matchingUnitIds(text: string, units: UnitRow[], blockName: Map<string, string>, today: string): string[] | null {
+  const words = text.split(/[\s·,]+/).filter(Boolean)
+  if (words.join('').length < 2 && !/^\d$/.test(words.join(''))) return null
+  const tests = words.map((word) => ({ word, exact: new RegExp(`^${textPattern(word)}$`, 'i'), part: new RegExp(textPattern(word), 'i') }))
+  return units
+    .filter((unit) => {
+      const block = blockName.get(unit.blockId) ?? ''
+      const people = currentResidents(unit, today).map((r) => `${r.fullName ?? ''} ${r.email ?? ''}`)
+      return (
+        // every word fits the flat or ONE person of it: "Ayşe Kaya" is not "Ayşe Demir" and "Ali Kaya" of the same flat
+        [...people, ''].some((person) =>
+          tests.every(({ word, exact, part }) => {
+            if (exact.test(unit.doorNo)) return true
+            if (/^\d+$/.test(word)) return false
+            if (word.length === 1) return block.split(/\s+/).some((token) => exact.test(token))
+            return part.test(block) || part.test(person)
+          }),
+        )
+      )
+    })
+    .map((unit) => unit.id)
+}

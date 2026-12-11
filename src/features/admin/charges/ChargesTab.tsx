@@ -1,5 +1,5 @@
 import { Ellipsis } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { NativeSelect } from '@/components/NativeSelect'
 import { Badge } from '@/components/ui/badge'
@@ -8,12 +8,14 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { formatDate } from '@/lib/format'
-import { CHARGE_LIST_LIMIT, voidCharge, type AdminSite, type BlockRow, type ChargeRow, type ChargeTypeRow } from '../api'
+import { formatDate, todayIstanbul } from '@/lib/format'
+import { useDebounced } from '@/lib/use-debounced'
+import { CHARGE_LIST_LIMIT, voidCharge, type AdminSite, type BlockRow, type ChargeRow, type ChargeTypeRow, type UnitRow } from '../api'
 import { ChargeEditDialog } from '../components/ChargeEditDialog'
 import { ReasonDialog } from '../components/ReasonDialog'
 import { ErrorBlock, LoadingBlock } from '@/components/StateBlocks'
 import { currentMonthIstanbul, matchesChargeQuery, monthLabel, monthOptions, STATUS_LABELS, summarizeCharges, type ChargeStatus } from '../lib/charges'
+import { currentResidents, matchingUnitIds, MAX_UNIT_MATCHES } from '../lib/resident-search'
 import { formatKurus } from '@/lib/money'
 import { useCharges, useRefreshCharges } from '../queries'
 
@@ -21,22 +23,60 @@ const STATUS_VARIANT: Record<ChargeStatus, 'outline' | 'destructive' | 'secondar
 
 type StatusFilter = 'all' | 'active' | 'voided'
 
+function Residents({ people }: { people: UnitRow['residencies'] }) {
+  if (people.length === 0) return <span className="text-muted-foreground">—</span>
+  return (
+    <ul>
+      {people.map((person) => (
+        <li key={person.id} className="whitespace-nowrap">
+          {person.fullName ?? person.email ?? 'İsimsiz'} <span className="text-xs text-muted-foreground">{person.relation === 'owner' ? 'Malik' : 'Kiracı'}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 /** The lines (tahakkuk) of the site, with filters, totals, edit and cancel. */
-export function ChargesTab({ site, blocks, types }: { site: AdminSite; blocks: BlockRow[]; types: ChargeTypeRow[] }) {
+export function ChargesTab({ site, blocks, units, types }: { site: AdminSite; blocks: BlockRow[]; units: UnitRow[]; types: ChargeTypeRow[] }) {
+  const today = todayIstanbul()
   const [period, setPeriod] = useState(currentMonthIstanbul())
   const [typeId, setTypeId] = useState('')
   const [blockId, setBlockId] = useState('')
   const [status, setStatus] = useState<StatusFilter>('all')
   const [query, setQuery] = useState('')
+  const [person, setPerson] = useState('')
   const [editing, setEditing] = useState<ChargeRow | null>(null)
   const [voiding, setVoiding] = useState<ChargeRow | null>(null)
 
-  const charges = useCharges(site.id, { period: period || null, typeId: typeId || null, blockId: blockId || null })
+  // Who lives in each flat today. The search finds the flats here, and then the database gives ALL their lines.
+  const unitOf = useMemo(() => new Map(units.map((u) => [u.id, u])), [units])
+  const settled = useDebounced(person.trim())
+  const matches = useMemo(() => matchingUnitIds(settled, units, new Map(blocks.map((b) => [b.id, b.name])), today), [settled, units, blocks, today])
+  const tooMany = matches !== null && matches.length > MAX_UNIT_MATCHES
+  const nobody = matches !== null && matches.length === 0
+
+  const charges = useCharges(
+    site.id,
+    { period: period || null, typeId: typeId || null, blockId: blockId || null, ...(matches && !tooMany && !nobody ? { unitIds: matches } : {}) },
+    { enabled: !tooMany && !nobody },
+  )
   const refresh = useRefreshCharges(site.id)
   const months = monthOptions()
 
   const filters = (
     <div className="flex flex-wrap items-end gap-3" role="search" aria-label="Borç filtreleri">
+      <div className="w-full space-y-1.5">
+        <Label htmlFor="charge-person">Kişi ya da daire ara</Label>
+        <Input
+          id="charge-person"
+          type="search"
+          value={person}
+          onChange={(event) => setPerson(event.target.value)}
+          placeholder="Örnek: Ayşe Yılmaz ya da A Blok 12"
+          autoComplete="off"
+          className="h-10 max-w-xl"
+        />
+      </div>
       <div className="space-y-1.5">
         <Label htmlFor="charge-period">Dönem</Label>
         <NativeSelect id="charge-period" value={period} onChange={(event) => setPeriod(event.target.value)} className="w-44">
@@ -79,8 +119,8 @@ export function ChargesTab({ site, blocks, types }: { site: AdminSite; blocks: B
         </NativeSelect>
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="charge-query">Ara</Label>
-        <Input id="charge-query" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Daire, açıklama…" className="h-10 w-48" />
+        <Label htmlFor="charge-query">Ara (tür, açıklama)</Label>
+        <Input id="charge-query" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Örnek: asansör" className="h-10 w-48" />
       </div>
     </div>
   )
@@ -88,7 +128,9 @@ export function ChargesTab({ site, blocks, types }: { site: AdminSite; blocks: B
   if (charges.isPending) return <LoadingBlock />
   if (charges.isError) return <ErrorBlock text="Borçlar şu anda yüklenemedi. Lütfen tekrar deneyin." onRetry={() => void charges.refetch()} />
 
+  const wanted = matches && new Set(matches)
   const rows = charges.data.rows.filter((row) => {
+    if (wanted && !wanted.has(row.unitId)) return false // the older answer, while the new one is on its way
     if (status === 'active' && row.voidedAt) return false
     if (status === 'voided' && !row.voidedAt) return false
     return matchesChargeQuery(row, query)
@@ -99,15 +141,21 @@ export function ChargesTab({ site, blocks, types }: { site: AdminSite; blocks: B
     <div className="space-y-4">
       {filters}
 
-      {charges.data.truncated && (
+      {charges.data.truncated && !tooMany && !nobody && (
         <p role="status" className="rounded-lg border border-highlight/60 bg-highlight/10 p-3 text-sm">
           İlk {CHARGE_LIST_LIMIT} kayıt gösteriliyor. Toplamlar yalnızca bu kayıtları kapsar. Dönem, tür ya da blok seçerek daraltın.
         </p>
       )}
 
-      {rows.length === 0 ? (
+      {tooMany || nobody ? (
         <p role="status" className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">
-          {period ? `${monthLabel(period)} için` : 'Bu filtreye uyan'} borç yok. “Toplu borçlandır” ya da “Tek borç ekle” ile borç yazabilirsiniz.
+          {nobody ? 'Bu sitede bu aramayla kimse ya da daire bulunamadı.' : `${matches.length} daire bulundu. Soyadını ya da daire numarasını da yazarak aramayı daraltın.`}
+        </p>
+      ) : charges.isPlaceholderData && rows.length === 0 ? (
+        <LoadingBlock />
+      ) : rows.length === 0 ? (
+        <p role="status" className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">
+          {period ? `${monthLabel(period)} için` : 'Bu filtreye uyan'} borç yok. {matches ? 'Diğer ayları görmek için Dönem olarak “Tüm dönemler” seçin.' : '“Toplu borçlandır” ya da “Tek borç ekle” ile borç yazabilirsiniz.'}
         </p>
       ) : (
         <>
@@ -120,6 +168,7 @@ export function ChargesTab({ site, blocks, types }: { site: AdminSite; blocks: B
               <TableHeader>
                 <TableRow>
                   <TableHead>Daire</TableHead>
+                  <TableHead>Şu an oturanlar / malik</TableHead>
                   <TableHead>Tür / açıklama</TableHead>
                   <TableHead>Dönem</TableHead>
                   <TableHead>Son ödeme</TableHead>
@@ -137,6 +186,9 @@ export function ChargesTab({ site, blocks, types }: { site: AdminSite; blocks: B
                     <TableRow key={row.id} className={row.voidedAt ? 'text-muted-foreground' : undefined}>
                       <TableCell className="whitespace-nowrap font-medium">
                         {row.blockName} · {row.doorNo}
+                      </TableCell>
+                      <TableCell>
+                        <Residents people={currentResidents(unitOf.get(row.unitId) ?? { residencies: [] }, today)} />
                       </TableCell>
                       <TableCell>
                         <div>{row.typeName}</div>

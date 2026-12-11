@@ -149,6 +149,8 @@ and **Tek borç ekle**.
   `create_charge_batch`, `void_charge`, `void_charge_batch`, `delete_charge_batch` (only in the first
   15 minutes), `save_recurring_plan`, `set_recurring_plan_active`, `generate_recurring_batch`.
   Only amount, due date, description and tenant visibility can be edited, and a cancelled line is frozen.
+- **Finding a person's debts.** Each line shows who lives in the flat now (owner and tenant), also for older months. "Kişi ya da
+  daire ara" finds flats by name, e-mail or "A Blok 12"; the database then gives every line of those flats (`matchingUnitIds`).
 - **No double charge.** Each confirm screen sends a request id; the same id returns the same batch.
   The id changes when anything in the request changes. "Bu ayı oluştur" twice for the same plan and
   month is refused (unique index). "This month" is the Istanbul month.
@@ -680,8 +682,8 @@ Never run `supabase/seed.sql` on a customer project: it adds demo data and turns
 
 ## Limits: big sites (for later)
 
-The API gives at most **1000 rows per answer** (`max_rows`). Measured with `scripts/dev/seed-scale.mjs` (LOCAL only:
-6 sites, 1 608 flats, 2 883 accounts). Many sites together are fine; **one** very big site is not. The expected size
+The API gives at most **1000 rows per answer** (`max_rows`). Measured with `scripts/dev/seed-scale.mjs`
+(a fake company: 6 sites, 1 608 flats, 2 883 accounts, 53 staff; local, or `--live` for the hosted demo; `--remove` deletes it). Many sites together are fine; **one** very big site is not. The expected size
 is about 300 flats per site, so this was left for later on purpose. Cut **without a warning**:
 
 - from about 550 flats in one site (more than 1000 residency records): the people list of "Duyuru" (choose

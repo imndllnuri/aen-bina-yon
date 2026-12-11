@@ -690,6 +690,8 @@ export interface ChargeFilters {
   period: string | null
   typeId: string | null
   blockId: string | null
+  /** Only these flats (the result of a search by person or flat). At most MAX_UNIT_MATCHES: the ids travel in the address. */
+  unitIds?: string[]
 }
 
 export const CHARGE_LIST_LIMIT = 1000
@@ -703,11 +705,13 @@ export async function fetchCharges(siteId: string, filters: ChargeFilters): Prom
   if (filters.period) query = query.eq('period', filters.period)
   if (filters.typeId) query = query.eq('charge_type_id', filters.typeId)
   if (filters.blockId) query = query.eq('units.block_id', filters.blockId)
+  if (filters.unitIds) query = query.in('unit_id', filters.unitIds)
   // The paid amount and the status come from the database view (the same filters, so the same lines).
   let statusQuery = client().from('charge_status').select('charge_id, paid_amount, status').eq('site_id', siteId)
   if (filters.period) statusQuery = statusQuery.eq('period', filters.period)
   if (filters.typeId) statusQuery = statusQuery.eq('charge_type_id', filters.typeId)
   if (filters.blockId) statusQuery = statusQuery.eq('block_id', filters.blockId)
+  if (filters.unitIds) statusQuery = statusQuery.in('unit_id', filters.unitIds)
   // BOTH queries use the same order (newest first, ties by id) and the same limit, so they cut the list at the same line.
   // Without an order on the status query, above 1000 lines a paid line could be missing from it and look unpaid.
   const [{ data, error }, statuses] = await Promise.all([
