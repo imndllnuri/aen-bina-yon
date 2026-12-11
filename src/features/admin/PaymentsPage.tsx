@@ -48,7 +48,7 @@ function PaymentsContent({ site, manualOpen, onManualOpenChange }: { site: Admin
       )}
       {allMode && (
         <div className="space-y-1.5">
-          <label htmlFor="payments-building" className="text-sm font-medium">
+          <label htmlFor="payments-building" className="block text-sm font-medium">
             Building
           </label>
           <NativeSelect id="payments-building" value={buildingId} onChange={(event) => setBuildingId(event.target.value)}>
@@ -62,7 +62,7 @@ function PaymentsContent({ site, manualOpen, onManualOpenChange }: { site: Admin
         </div>
       )}
       <div className="min-w-56 flex-1 space-y-1.5">
-        <label htmlFor="payments-search" className="text-sm font-medium">
+        <label htmlFor="payments-search" className="block text-sm font-medium">
           Search
         </label>
         <Input
@@ -113,7 +113,7 @@ function PaymentsContent({ site, manualOpen, onManualOpenChange }: { site: Admin
       )}
       {shown.length > 0 && (
       <div className="overflow-x-auto rounded-lg border">
-        <Table>
+        <Table className="phone-cards">
           <TableHeader>
             <TableRow>
               <TableHead>Makbuz</TableHead>
@@ -132,15 +132,15 @@ function PaymentsContent({ site, manualOpen, onManualOpenChange }: { site: Admin
             {shown.map((payment) => (
               <TableRow key={payment.id} className={payment.status === 'voided' ? 'text-muted-foreground' : undefined}>
                 <TableCell className="whitespace-nowrap font-medium">{payment.receiptNo}</TableCell>
-                <TableCell className="whitespace-nowrap">{formatDateTime(payment.paidAt)}</TableCell>
-                <TableCell className="font-medium">{payment.siteName}</TableCell>
-                <TableCell>
+                <TableCell data-label="Tarih" className="whitespace-nowrap">{formatDateTime(payment.paidAt)}</TableCell>
+                <TableCell data-label="Building" className="font-medium">{payment.siteName}</TableCell>
+                <TableCell data-label="Daire / ödeyen">
                   <div className="whitespace-nowrap">
                     {payment.blockName} · {payment.doorNo}
                   </div>
                   <div className="text-xs text-muted-foreground">{payment.payerName ?? '—'}</div>
                 </TableCell>
-                <TableCell>
+                <TableCell data-label="Yöntem">
                   <div>{methodLabel(payment.method)}</div>
                   <div className="text-xs text-muted-foreground">
                     {payment.method === 'card' ? installmentsLabel(payment.installments) : ''}
@@ -149,15 +149,15 @@ function PaymentsContent({ site, manualOpen, onManualOpenChange }: { site: Admin
                   </div>
                   {payment.note && <div className="text-xs">Not: {payment.note}</div>}
                 </TableCell>
-                <TableCell className={`text-right tabular-nums ${payment.status === 'voided' ? 'line-through' : ''}`}>
+                <TableCell data-label="Tutar" className={`text-right tabular-nums ${payment.status === 'voided' ? 'line-through' : ''}`}>
                   {formatKurus(payment.amountKurus + payment.feeKurus)}
                   {payment.feeKurus > 0 && <div className="text-xs text-muted-foreground">komisyon {formatKurus(payment.feeKurus)}</div>}
                 </TableCell>
-                <TableCell>
+                <TableCell data-label="Durum">
                   <Badge variant={payment.status === 'voided' ? 'secondary' : 'outline'}>{payment.status === 'voided' ? 'İptal' : 'Onaylandı'}</Badge>
                   {payment.voidReason && <div className="mt-1 text-xs">Neden: {payment.voidReason}</div>}
                 </TableCell>
-                <TableCell>
+                <TableCell data-label="İşlemler">
                   <div className="flex items-center justify-end gap-2">
                     <ReceiptButton paymentId={payment.id} label="Makbuz" />
                     {payment.status === 'approved' && (

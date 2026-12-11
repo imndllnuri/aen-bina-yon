@@ -42,7 +42,7 @@ function AnnouncementsContent({ site, composeOpen, onComposeOpenChange, preset }
         </p>
       ) : (
         <div className="overflow-x-auto rounded-lg border">
-          <Table>
+          <Table className="phone-cards">
             <TableHeader>
               <TableRow>
                 <TableHead>Duyuru</TableHead>
@@ -66,13 +66,13 @@ function AnnouncementsContent({ site, composeOpen, onComposeOpenChange, preset }
                         {a.pinned && <Pin className="size-3.5 text-muted-foreground" aria-label="Sabit" />}
                       </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label="Durum">
                       <Badge variant={STATE_VARIANT[state]}>{STATE_LABEL[state]}</Badge>
                       {state === 'scheduled' && a.publishAt && <div className="mt-1 text-xs text-muted-foreground">{formatDateTime(a.publishAt)}</div>}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">{a.status === 'published' ? `${a.readCount} / ${a.recipientCount}` : '—'}</TableCell>
-                    <TableCell className="whitespace-nowrap text-sm">{formatDateTime(a.updatedAt)}</TableCell>
-                    <TableCell>
+                    <TableCell data-label="Okunma" className="text-right tabular-nums">{a.status === 'published' ? `${a.readCount} / ${a.recipientCount}` : '—'}</TableCell>
+                    <TableCell data-label="Tarih" className="whitespace-nowrap text-sm">{formatDateTime(a.updatedAt)}</TableCell>
+                    <TableCell data-label="İşlemler">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="icon" aria-label={`“${a.title}” için işlemler`}>

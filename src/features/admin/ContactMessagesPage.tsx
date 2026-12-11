@@ -53,7 +53,7 @@ function NoteDialog({ item, onOpenChange }: { item: MessageRow; onOpenChange: (o
           <p className="whitespace-pre-wrap break-words rounded-lg border bg-muted/30 p-3 text-sm">{item.message}</p>
         </div>
         <div className="space-y-1.5">
-          <label htmlFor="message-note" className="text-sm font-medium">Notunuz (yalnızca yöneticiler görür)</label>
+          <label htmlFor="message-note" className="block text-sm font-medium">Notunuz (yalnızca yöneticiler görür)</label>
           <Textarea id="message-note" value={note} onChange={(e) => setNote(e.target.value)} rows={4} maxLength={1000} />
         </div>
         <FormError message={error} />
@@ -96,7 +96,7 @@ export function ContactMessagesPage() {
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1.5">
-          <label htmlFor="message-filter" className="text-sm font-medium">Durum</label>
+          <label htmlFor="message-filter" className="block text-sm font-medium">Durum</label>
           <NativeSelect id="message-filter" value={filter} onChange={(e) => setFilter(e.target.value)} className="w-48">
             <option value="">Tümü ({messages.data?.length ?? 0})</option>
             {MESSAGE_STATUS.map((s) => (

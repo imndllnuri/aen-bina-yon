@@ -8,6 +8,7 @@ import { BorclandirmaPage } from './BorclandirmaPage'
 const api = vi.hoisted(() => ({
   fetchAdminSites: vi.fn(),
   fetchBlocks: vi.fn(),
+  fetchBlocksBySite: vi.fn(),
   fetchUnits: vi.fn(),
   fetchChargeTypes: vi.fn(),
   fetchCharges: vi.fn(),
@@ -154,6 +155,53 @@ describe('Borçlar (the charge lines)', () => {
       await user.type(screen.getByRole('searchbox', { name: 'Kişi ya da daire ara' }), 'zzz')
       expect(await screen.findByText(/kimse ya da daire bulunamadı/)).toBeInTheDocument()
       expect(api.fetchCharges).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('"Tüm siteler"', () => {
+    const lives = (fullName: string) => ({ id: fullName, relation: 'tenant' as const, startDate: '2020-01-01', endDate: null, profileId: fullName, fullName, email: null })
+    beforeEach(() => {
+      api.fetchAdminSites.mockResolvedValue([{ id: 's1', name: 'Güneş', companyId: 'c1' }, { id: 's2', name: 'Lale', companyId: 'c1' }])
+      api.fetchBlocksBySite.mockResolvedValue(new Map([['s1', [blockA]], ['s2', [blockB]]]))
+      api.fetchUnits.mockImplementation(async (site: string) => (site === 's1' ? [unit({ id: 'u1', residencies: [lives('Ali Kaya')] })] : [unit({ id: 'u9', blockId: 'b2', doorNo: '9', residencies: [lives('Nur Güneş')] })]))
+      api.fetchCharges.mockImplementation(async (_site: string | null, filters: { unitIds?: string[] }) => ({
+        rows: [charge({ id: 'c1' }), charge({ id: 'c9', unitId: 'u9', blockId: 'b2', blockName: 'B Blok', doorNo: '9' })].filter((r) => filters.unitIds?.includes(r.unitId)),
+        truncated: false,
+      }))
+    })
+    const openAll = async (user: ReturnType<typeof userEvent.setup>) => {
+      renderRoutes(routes, { path: '/yonetim/borclandirma?site=all', authState: signedInState(['admin']) })
+      const box = await screen.findByRole('searchbox', { name: 'Kişi ya da daire ara' })
+      return { box, search: async (text: string) => { await user.clear(box); await user.type(box, text) } }
+    }
+
+    it('lists nothing and asks nothing until a person or flat is typed; new debts need one site', async () => {
+      await openAll(userEvent.setup())
+      expect(screen.getByText(/Bütün sitelerinizde aranır/)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Toplu borçlandır/ })).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Blok')).not.toBeInTheDocument()
+      expect(api.fetchCharges).not.toHaveBeenCalled()
+    })
+
+    it('finds the debts of a person in any site, says which site, and keeps the keyboard in the box', async () => {
+      const user = userEvent.setup()
+      const { box, search } = await openAll(user)
+      await search('kaya')
+      expect(await screen.findByText('A Blok · 1')).toBeInTheDocument()
+      expect(api.fetchCharges).toHaveBeenLastCalledWith(null, { period: '2026-11-01', typeId: null, blockId: null, unitIds: ['u1'] })
+      expect(within(screen.getAllByRole('row')[1]).getByText('Güneş')).toBeInTheDocument()
+      expect(screen.getByRole('searchbox', { name: 'Kişi ya da daire ara' })).toHaveFocus()
+      expect(box).toBeInTheDocument()
+    })
+
+    it('a name that is also the name of a site finds the person; site, block and door together find the flat', async () => {
+      const user = userEvent.setup()
+      const { search } = await openAll(user)
+      await search('gunes')
+      expect(await screen.findByText('B Blok · 9')).toBeInTheDocument()
+      expect(screen.queryByText('A Blok · 1')).not.toBeInTheDocument()
+      await search('gunes a blok 1')
+      expect(await screen.findByText('A Blok · 1')).toBeInTheDocument()
     })
   })
 

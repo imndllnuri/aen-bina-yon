@@ -81,7 +81,7 @@ export function ResidentLayout() {
             <SignedInAs />
             <ThemeToggle />
             <Button variant="ghost" onClick={() => void signOut()}>
-              <LogOut /> Çıkış
+              <LogOut /> <span className="max-[400px]:sr-only">Çıkış</span>
             </Button>
           </div>
         </header>

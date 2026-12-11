@@ -77,7 +77,7 @@ export function SitesPage() {
                   <ul className="flex flex-wrap gap-1 pt-1" aria-label={`${s.name} blokları`}>
                     {blocks.data?.get(s.id)?.map((b) => (
                       <li key={b.id}>
-                        <Link to={siteLink('daireler', s.id, b.id)} className="relative inline-block rounded-md border px-2 py-0.5 text-xs hover:border-primary hover:text-primary">
+                        <Link to={siteLink('daireler', s.id, b.id)} className="relative inline-block rounded-md border px-2.5 py-1.5 text-xs sm:px-2 sm:py-0.5 hover:border-primary hover:text-primary">
                           {b.name}
                         </Link>
                       </li>

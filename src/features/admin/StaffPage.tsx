@@ -76,7 +76,7 @@ function StaffContent({ site }: { site: AdminSite }) {
         </p>
       ) : (
         <div className="overflow-x-auto rounded-xl border bg-card">
-          <Table>
+          <Table className="phone-cards">
             <TableHeader>
               <TableRow>
                 <TableHead>Full name</TableHead>
@@ -94,11 +94,11 @@ function StaffContent({ site }: { site: AdminSite }) {
                     {member.nationalId && <div className="text-xs text-muted-foreground">ID: {maskNationalId(member.nationalId)}</div>}
                     {member.notes && <div className="max-w-64 truncate text-xs text-muted-foreground" title={member.notes}>{member.notes}</div>}
                   </TableCell>
-                  <TableCell className="align-top text-sm">
+                  <TableCell data-label="Contact" className="align-top text-sm">
                     <div>{member.phone ?? '—'}</div>
                     {member.email && <div className="text-xs break-all text-muted-foreground">{member.email}</div>}
                   </TableCell>
-                  <TableCell className="align-top">
+                  <TableCell data-label="Sites and roles" className="align-top">
                     {member.assignments.length === 0 ? (
                       <span className="text-sm text-muted-foreground">No site you manage</span>
                     ) : (
@@ -113,10 +113,10 @@ function StaffContent({ site }: { site: AdminSite }) {
                       </ul>
                     )}
                   </TableCell>
-                  <TableCell className="align-top">
+                  <TableCell data-label="Status" className="align-top">
                     <Badge variant={member.isActive ? 'secondary' : 'destructive'}>{member.isActive ? 'Active' : 'Inactive'}</Badge>
                   </TableCell>
-                  <TableCell className="align-top text-right">
+                  <TableCell data-label="Actions" className="align-top text-right">
                     <div className="flex justify-end gap-1">
                       <Button asChild size="icon-sm" variant="ghost" aria-label={`Payroll of ${member.fullName}`} title="Payroll and payslips">
                         <Link to={`/yonetim/staff/${member.id}/payroll`}>

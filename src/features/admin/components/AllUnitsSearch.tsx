@@ -97,7 +97,7 @@ export function AllUnitsSearch({ sites }: { sites: AdminSite[] }) {
             {results.length} daire bulundu{results.length > limit ? `, ilk ${limit} tanesi gösteriliyor` : ''}.
           </p>
           <div className="overflow-x-auto rounded-xl border bg-card">
-            <Table>
+            <Table className="phone-cards">
               <TableHeader>
                 <TableRow>
                   <TableHead>Site</TableHead>
@@ -113,19 +113,19 @@ export function AllUnitsSearch({ sites }: { sites: AdminSite[] }) {
                   return (
                     <TableRow key={unit.id}>
                       <TableCell className="font-medium">{site.name}</TableCell>
-                      <TableCell className="whitespace-nowrap">
+                      <TableCell data-label="Daire" className="whitespace-nowrap">
                         <Link to={siteLink('daireler', site.id, unit.blockId)} className="font-medium text-primary underline-offset-4 hover:underline">
                           {block} · {unit.doorNo}
                         </Link>
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Tip">
                         {unitTypeLabel(unit.type)}
                         {business && <div className="text-xs text-muted-foreground">{business}</div>}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Durum">
                         <Badge variant={unit.status === 'occupied' ? 'secondary' : 'outline'}>{unit.status === 'occupied' ? 'Dolu' : 'Boş'}</Badge>
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Sakinler">
                         {people.length === 0 && !owner && <span className="text-muted-foreground">—</span>}
                         <ul className="space-y-0.5">
                           {people.map((r) => (

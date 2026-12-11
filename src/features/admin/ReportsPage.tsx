@@ -138,13 +138,13 @@ function CollectionsReport({ site, scope }: { site: AdminSite; scope: Scope }) {
       filters={
         <>
           <div className="space-y-1.5">
-            <label htmlFor="col-from" className="text-sm font-medium">
+            <label htmlFor="col-from" className="block text-sm font-medium">
               Başlangıç
             </label>
             <Input id="col-from" type="date" value={from} onChange={(event) => setFrom(event.target.value)} max={to} className="w-44" />
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="col-to" className="text-sm font-medium">
+            <label htmlFor="col-to" className="block text-sm font-medium">
               Bitiş
             </label>
             <Input id="col-to" type="date" value={to} onChange={(event) => setTo(event.target.value)} min={from} className="w-44" />
@@ -222,13 +222,13 @@ function MonthlyReport({ site, scope }: { site: AdminSite; scope: Scope }) {
       filters={
         <>
           <div className="space-y-1.5">
-            <label htmlFor="mon-from" className="text-sm font-medium">
+            <label htmlFor="mon-from" className="block text-sm font-medium">
               İlk ay
             </label>
             <Input id="mon-from" type="month" value={dateToMonthInput(from)} onChange={set(setFrom)} className="w-44" />
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="mon-to" className="text-sm font-medium">
+            <label htmlFor="mon-to" className="block text-sm font-medium">
               Son ay
             </label>
             <Input id="mon-to" type="month" value={dateToMonthInput(to)} onChange={set(setTo)} className="w-44" />

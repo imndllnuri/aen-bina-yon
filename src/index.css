@@ -256,6 +256,34 @@
 }
 
 /*
+ * A wide table on a phone: each row becomes a small card, so nothing has to be pushed sideways. The first cell is the title;
+ * every other cell shows the name of its column (data-label) on the left. Wider screens and paper keep the table.
+ */
+@media screen and (width < 40rem) {
+  table.phone-cards, .phone-cards > tbody, .phone-cards > tbody > tr, .phone-cards > tbody > tr > td { display: block; width: 100% }
+  .phone-cards > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .phone-cards > tbody > tr { padding: 0.625rem 0.75rem }
+  .phone-cards > tbody > tr > td { position: relative; min-height: 1.75rem; padding: 0.25rem 0; text-align: left; white-space: normal; overflow-wrap: anywhere }
+  .phone-cards > tbody > tr > td:first-child { font-size: 1rem }
+  .phone-cards > tbody > tr > td[data-label] { padding-left: 7.5rem }
+  .phone-cards > tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    position: absolute;
+    left: 0;
+    width: 7rem;
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    font-weight: 400;
+    color: var(--muted-foreground);
+  }
+  /* a first cell that is only a number gets a word in front of it */
+  .phone-cards > tbody > tr > td[data-title]::before { content: attr(data-title) ' ' }
+  /* buttons in a row: from the left, and on a second line when they do not fit */
+  .phone-cards > tbody > tr > td > .flex { flex-wrap: wrap; justify-content: flex-start }
+  .phone-cards > tbody > tr > td:empty { display: none }
+}
+
+/*
  * Colours of the dashboard chart (two series: accrued / collected). Both pairs pass the colour checks
  * (CVD separation, contrast >= 3:1) on the light and on the dark surface.
  */

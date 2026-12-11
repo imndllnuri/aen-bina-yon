@@ -136,6 +136,8 @@ export function useUnitsOfSites(siteIds: string[], enabled: boolean) {
     refetch: () => Promise.all(all.filter((q) => q.isError).map((q) => q.refetch())),
   }
 }
+/** Only the flats (with the people) of several sites. */
+export const useUnitListsOfSites = (siteIds: string[]) => useQueries({ queries: siteIds.map((id) => ({ queryKey: adminKeys.units(id), queryFn: () => fetchUnits(id) })) })
 export const useOwnerContacts = (siteId: string) =>
   useQuery({ queryKey: adminKeys.ownerContacts(siteId), queryFn: () => fetchOwnerContacts(siteId) })
 export const useBusinesses = (siteId: string) => useQuery({ queryKey: adminKeys.businesses(siteId), queryFn: () => fetchBusinesses(siteId) })
@@ -173,10 +175,10 @@ export function useRefreshAllSites() {
 
 export const useChargeTypes = (companyId: string) =>
   useQuery({ queryKey: adminKeys.chargeTypes(companyId), queryFn: () => fetchChargeTypes(companyId) })
-export const useCharges = (siteId: string, filters: ChargeFilters, { enabled = true }: { enabled?: boolean } = {}) =>
+export const useCharges = (siteId: string | null, filters: ChargeFilters, { enabled = true }: { enabled?: boolean } = {}) =>
   useQuery({
     enabled,
-    queryKey: adminKeys.charges(siteId, filters),
+    queryKey: adminKeys.charges(siteId ?? 'all', filters),
     queryFn: () => fetchCharges(siteId, filters),
     // Keep showing the old list while a filter change loads, so the table does not flash.
     placeholderData: keepPreviousData,

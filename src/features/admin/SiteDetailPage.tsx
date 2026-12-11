@@ -47,9 +47,9 @@ const ACTIONS: { title: string; items: { page: string; label: string; hint: stri
 
 function Figure({ label, value, note, to }: { label: string; value: string; note?: string; to: string }) {
   return (
-    <Link to={to} className="rounded-xl border bg-card p-4 transition-colors hover:border-primary">
+    <Link to={to} className="min-w-0 rounded-xl border bg-card p-3 transition-colors hover:border-primary sm:p-4">
       <span className="block text-sm text-muted-foreground">{label}</span>
-      <span className="block text-2xl font-semibold tabular-nums">{value}</span>
+      <span className="block text-base font-semibold break-words tabular-nums sm:text-2xl">{value}</span>
       {note && <span className="block text-xs text-muted-foreground">{note}</span>}
     </Link>
   )
@@ -89,7 +89,7 @@ function SiteDetail({ site }: { site: AdminSite }) {
         </Button>
       </header>
 
-      <section aria-label="Sitenin durumu" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section aria-label="Sitenin durumu" className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 lg:grid-cols-4">
         {units.data && <Figure label="Daire" value={String(all.flats)} note={`${all.owners} malik · ${all.tenants} kiracı`} to={siteLink('daireler', site.id)} />}
         {kpis.data && (
           <>

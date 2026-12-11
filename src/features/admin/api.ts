@@ -706,18 +706,21 @@ export interface ChargeFilters {
 
 export const CHARGE_LIST_LIMIT = 1000
 
-export async function fetchCharges(siteId: string, filters: ChargeFilters): Promise<{ rows: ChargeRow[]; truncated: boolean }> {
+/** `siteId` null: lines of several sites. Then `unitIds` says which flats (found in the sites of this admin); without it nothing is asked. */
+export async function fetchCharges(siteId: string | null, filters: ChargeFilters): Promise<{ rows: ChargeRow[]; truncated: boolean }> {
+  if (siteId === null && !filters.unitIds?.length) return { rows: [], truncated: false }
   let query = client()
     .from('charges')
     // One single string on purpose: the Supabase types read the column list from the literal text.
     .select('id, unit_id, charge_type_id, batch_id, period, description, amount, due_date, tenant_visible, created_at, voided_at, void_reason, units!inner(door_no, block_id, blocks!inner(name, site_id)), charge_types(name)')
-    .eq('units.blocks.site_id', siteId)
+  if (siteId !== null) query = query.eq('units.blocks.site_id', siteId)
   if (filters.period) query = query.eq('period', filters.period)
   if (filters.typeId) query = query.eq('charge_type_id', filters.typeId)
   if (filters.blockId) query = query.eq('units.block_id', filters.blockId)
   if (filters.unitIds) query = query.in('unit_id', filters.unitIds)
   // The paid amount and the status come from the database view (the same filters, so the same lines).
-  let statusQuery = client().from('charge_status').select('charge_id, paid_amount, status').eq('site_id', siteId)
+  let statusQuery = client().from('charge_status').select('charge_id, paid_amount, status')
+  if (siteId !== null) statusQuery = statusQuery.eq('site_id', siteId)
   if (filters.period) statusQuery = statusQuery.eq('period', filters.period)
   if (filters.typeId) statusQuery = statusQuery.eq('charge_type_id', filters.typeId)
   if (filters.blockId) statusQuery = statusQuery.eq('block_id', filters.blockId)

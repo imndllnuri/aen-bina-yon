@@ -70,7 +70,7 @@ function OwnerCell({ contact, relation, onAdd }: { contact: OwnerContact | undef
     )
   }
   return (
-    <div className="min-w-48 max-w-72 space-y-0.5 text-sm">
+    <div className="max-w-72 space-y-0.5 text-sm sm:min-w-48">
       <div className="font-medium">{contact.fullName}</div>
       <div className="whitespace-pre-line text-xs text-muted-foreground">{contact.address}</div>
       {contact.phone && <div className="text-xs">{contact.phone}</div>}
@@ -302,7 +302,7 @@ function ResidentsContent({ site, sites }: { site: AdminSite; sites: AdminSite[]
             {residents.isPlaceholderData ? 'Searching…' : residents.data.more ? `The first ${shown.length} records are shown.${limit >= MAX_ROWS ? ' Please narrow the search to see the others.' : ''}` : `${shown.length} record${shown.length === 1 ? '' : 's'} found.`}
           </p>
         <div className="overflow-x-auto rounded-xl border bg-card">
-          <Table>
+          <Table className="phone-cards">
             <TableHeader>
               <TableRow>
                 <TableHead>Full name</TableHead>
@@ -327,7 +327,7 @@ function ResidentsContent({ site, sites }: { site: AdminSite; sites: AdminSite[]
                       <div className="text-xs text-muted-foreground">{resident.email}</div>
                       {resident.nationalId && <div className="text-xs text-muted-foreground">ID: {maskNationalId(resident.nationalId)}</div>}
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label="Phone">
                       <div className="whitespace-nowrap">{resident.phone ?? '—'}</div>
                       {resident.phone && resident.phoneVerifiedAt && (
                         <span className="inline-flex items-center gap-1 text-xs text-primary">
@@ -335,7 +335,7 @@ function ResidentsContent({ site, sites }: { site: AdminSite; sites: AdminSite[]
                         </span>
                       )}
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label="Flat / store">
                       <div className="whitespace-nowrap">
                         {resident.blockName} · {resident.doorNo}
                       </div>
@@ -347,20 +347,20 @@ function ResidentsContent({ site, sites }: { site: AdminSite; sites: AdminSite[]
                         </div>
                       )}
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label="Relationship">
                       <Badge variant={resident.relation === 'owner' ? 'default' : 'outline'}>{resident.relation === 'owner' ? 'Owner' : 'Tenant'}</Badge>
                     </TableCell>
-                    <TableCell className="align-top">
+                    <TableCell data-label="Owner of the unit" className="align-top">
                       <OwnerCell contact={resident.ownerContact} relation={resident.relation} onAdd={() => openOwner(resident)} />
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-sm">
+                    <TableCell data-label="Move-in" className="whitespace-nowrap text-sm">
                       {formatDate(resident.startDate)}
                       {resident.endDate ? ` – ${formatDate(resident.endDate)}` : ''}
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label="Status">
                       <Badge variant={STATUS_VARIANT[status]}>{STATUS_LABEL[status]}</Badge>
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell data-label="Actions" className="text-right">
                       <div className="flex justify-end gap-1">
                         <SendReminderButton
                           siteId={resident.siteId}

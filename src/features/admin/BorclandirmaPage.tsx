@@ -1,5 +1,5 @@
 import { Layers, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { AdminSite } from './api'
@@ -10,7 +10,7 @@ import { BulkChargeDialog } from './components/BulkChargeDialog'
 import { SingleChargeDialog } from './components/SingleChargeDialog'
 import { SiteGate } from './components/SiteGate'
 import { ErrorBlock, LoadingBlock } from '@/components/StateBlocks'
-import { useBlocks, useChargeTypes, useRefreshCharges, useUnits } from './queries'
+import { useBlocks, useBlocksBySite, useChargeTypes, useRefreshCharges, useUnitListsOfSites, useUnits } from './queries'
 
 function BorclandirmaContent({ site }: { site: AdminSite }) {
   const blocks = useBlocks(site.id)
@@ -68,7 +68,7 @@ function BorclandirmaContent({ site }: { site: AdminSite }) {
           <TabsTrigger value="plans">Aylık planlar</TabsTrigger>
         </TabsList>
         <TabsContent value="charges" className="pt-3">
-          <ChargesTab key={site.id} {...shared} />
+          <ChargesTab key={site.id} siteId={site.id} blocks={blocks.data} units={units.data} types={types.data} />
         </TabsContent>
         <TabsContent value="batches" className="pt-3">
           <BatchesTab site={site} blocks={blocks.data} />
@@ -84,10 +84,40 @@ function BorclandirmaContent({ site }: { site: AdminSite }) {
   )
 }
 
+/** "Tüm siteler": find the debts of a person or a flat in any site. Writing new debts needs one site. */
+function AllSitesCharges({ sites }: { sites: AdminSite[] }) {
+  const blocks = useBlocksBySite()
+  const units = useUnitListsOfSites(sites.map((s) => s.id))
+  // The types belong to the company: with two companies one filter cannot serve both.
+  const oneCompany = sites.every((s) => s.companyId === sites[0].companyId)
+  const types = useChargeTypes(sites[0].companyId)
+  const own = useMemo(() => sites.flatMap((s) => (blocks.data?.get(s.id) ?? []).map((block) => ({ block, site: s.name }))), [sites, blocks.data])
+  const siteOfBlock = useMemo(() => new Map(own.map(({ block, site }) => [block.id, site])), [own])
+
+  if (blocks.isError || types.isError || units.some((u) => u.isError))
+    return (
+      <ErrorBlock
+        text="Siteler şu anda yüklenemedi. Lütfen tekrar deneyin."
+        onRetry={() => {
+          void blocks.refetch()
+          void types.refetch()
+          for (const list of units) if (list.isError) void list.refetch()
+        }}
+      />
+    )
+  if (blocks.isPending || types.isPending || units.some((u) => u.isPending)) return <LoadingBlock />
+  return (
+    <>
+      <p className="text-sm text-muted-foreground">Yeni borç yazmak için yukarıdan bir site seçin.</p>
+      <ChargesTab siteId={null} blocks={own.map((o) => o.block)} units={units.flatMap((u) => u.data ?? [])} types={oneCompany ? types.data : []} siteOfBlock={siteOfBlock} />
+    </>
+  )
+}
+
 /** Borçlandırma: charge lines, bulk operations and monthly plans (plan, section 8). */
 export function BorclandirmaPage() {
   return (
-    <SiteGate title="Borçlandırma" description="Dairelere borç yazın, aylık aidat planınızı kurun, yanlışları iptal edin. Tutarları veritabanı hesaplar; ekranda gördüğünüz önizleme kaydedilenle aynıdır.">
+    <SiteGate title="Borçlandırma" description="Dairelere borç yazın, aylık aidat planınızı kurun, yanlışları iptal edin. Tutarları veritabanı hesaplar; ekranda gördüğünüz önizleme kaydedilenle aynıdır." allSites={(sites) => <AllSitesCharges sites={sites} />}>
       {(site) => <BorclandirmaContent site={site} />}
     </SiteGate>
   )

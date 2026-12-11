@@ -95,7 +95,7 @@ export function CommentForm({ requestId, viewer, disabledText }: { requestId: st
       }}
       noValidate
     >
-      <label htmlFor="comment-body" className="text-sm font-medium">
+      <label htmlFor="comment-body" className="block text-sm font-medium">
         {viewer === 'admin' ? 'Yorum ya da iç not' : 'Yorum yaz'}
       </label>
       <Textarea id="comment-body" value={body} onChange={(event) => setBody(event.target.value)} rows={3} maxLength={2000} />

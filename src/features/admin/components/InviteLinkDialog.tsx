@@ -58,7 +58,7 @@ export function InviteLinkDialog({
         </DialogHeader>
 
         <div className="space-y-2">
-          <label htmlFor="invite-link" className="text-sm font-medium">
+          <label htmlFor="invite-link" className="block text-sm font-medium">
             Link
           </label>
           <div className="flex gap-2">

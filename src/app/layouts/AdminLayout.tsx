@@ -92,7 +92,7 @@ export function AdminLayout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border/60 bg-background/55 px-4 backdrop-blur-xl print:hidden">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border/60 bg-background/55 px-2 sm:px-4 backdrop-blur-xl print:hidden">
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Menüyü aç">
@@ -112,7 +112,7 @@ export function AdminLayout() {
 
           <span className="font-display text-sm font-semibold">Yönetim Paneli</span>
           {site.demo && (
-            <Badge variant="outline" className="border-highlight text-foreground">
+            <Badge variant="outline" className="border-highlight text-foreground max-[350px]:hidden">
               Demo
             </Badge>
           )}
@@ -126,7 +126,7 @@ export function AdminLayout() {
             <SignedInAs />
             <ThemeToggle />
             <Button variant="ghost" onClick={() => void signOut()}>
-              <LogOut /> Çıkış
+              <LogOut /> <span className="max-[400px]:sr-only">Çıkış</span>
             </Button>
           </div>
         </header>

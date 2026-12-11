@@ -41,7 +41,7 @@ export function BatchesTab({ site, blocks }: { site: AdminSite; blocks: BlockRow
         Bir işlemi geri almak için “Tümünü iptal et”i kullanın: borçlar silinmez, iptal nedeniyle kayıtta kalır. Yeni yapılmış bir hatayı 15 dakika içinde silebilirsiniz.
       </p>
       <div className="overflow-x-auto rounded-lg border">
-        <Table>
+        <Table className="phone-cards">
           <TableHeader>
             <TableRow>
               <TableHead>Oluşturulma</TableHead>
@@ -63,7 +63,7 @@ export function BatchesTab({ site, blocks }: { site: AdminSite; blocks: BlockRow
               return (
                 <TableRow key={batch.id} className={batch.voidedAt ? 'text-muted-foreground' : undefined}>
                   <TableCell className="whitespace-nowrap">{formatDateTime(batch.createdAt)}</TableCell>
-                  <TableCell>
+                  <TableCell data-label="Tür">
                     <div>{batch.typeName}</div>
                     {batch.description && <div className="text-xs text-muted-foreground">{batch.description}</div>}
                     {batch.planId && (
@@ -72,20 +72,20 @@ export function BatchesTab({ site, blocks }: { site: AdminSite; blocks: BlockRow
                       </Badge>
                     )}
                   </TableCell>
-                  <TableCell className="whitespace-nowrap">{batch.period ? monthLabel(batch.period) : '—'}</TableCell>
-                  <TableCell>{describeTarget(batch.target, blockNames)}</TableCell>
-                  <TableCell>
+                  <TableCell data-label="Dönem" className="whitespace-nowrap">{batch.period ? monthLabel(batch.period) : '—'}</TableCell>
+                  <TableCell data-label="Hedef">{describeTarget(batch.target, blockNames)}</TableCell>
+                  <TableCell data-label="Yöntem">
                     <div>{SPLIT_LABELS[batch.splitMethod]}</div>
                     <div className="text-xs text-muted-foreground">
                       {batch.splitMethod === 'per_unit' ? `${formatKurus(batch.amountKurus)} / daire` : `Toplam ${formatKurus(batch.amountKurus)}`}
                     </div>
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{changed ? `${batch.activeCount} / ${batch.unitCount}` : batch.unitCount}</TableCell>
-                  <TableCell className="text-right tabular-nums">
+                  <TableCell data-label="Daire" className="text-right tabular-nums">{changed ? `${batch.activeCount} / ${batch.unitCount}` : batch.unitCount}</TableCell>
+                  <TableCell data-label="Toplam" className="text-right tabular-nums">
                     <div>{formatKurus(batch.activeTotalKurus)}</div>
                     {changed && <div className="text-xs text-muted-foreground">ilk: {formatKurus(batch.totalKurus)}</div>}
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Durum">
                     {batch.voidedAt ? (
                       <>
                         <Badge variant="secondary">İptal</Badge>
@@ -95,7 +95,7 @@ export function BatchesTab({ site, blocks }: { site: AdminSite; blocks: BlockRow
                       <Badge variant="outline">Aktif</Badge>
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="İşlemler">
                     {(!batch.voidedAt || canDeleteBatch(batch.createdAt, now)) && (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>

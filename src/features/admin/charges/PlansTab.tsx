@@ -63,7 +63,7 @@ export function PlansTab({
         </p>
       ) : (
         <div className="overflow-x-auto rounded-lg border">
-          <Table>
+          <Table className="phone-cards">
             <TableHeader>
               <TableRow>
                 <TableHead>Plan</TableHead>
@@ -88,16 +88,16 @@ export function PlansTab({
                       </div>
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Tutar">
                     <div className="tabular-nums">{formatKurus(plan.amountKurus)}</div>
                     <div className="text-xs text-muted-foreground">{plan.splitMethod === 'per_unit' ? 'her daire' : `toplam, ${SPLIT_LABELS[plan.splitMethod].toLocaleLowerCase('tr')}`}</div>
                   </TableCell>
-                  <TableCell>{describeTarget(plan.target, blockNames)}</TableCell>
-                  <TableCell>Her ayın {plan.dayOfMonth}. günü</TableCell>
-                  <TableCell>
+                  <TableCell data-label="Hedef">{describeTarget(plan.target, blockNames)}</TableCell>
+                  <TableCell data-label="Son ödeme günü">Her ayın {plan.dayOfMonth}. günü</TableCell>
+                  <TableCell data-label="Durum">
                     <Badge variant={plan.active ? 'outline' : 'secondary'}>{plan.active ? 'Aktif' : 'Kapalı'}</Badge>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="İşlemler">
                     <div className="flex items-center justify-end gap-2">
                       <Button variant="outline" size="sm" disabled={!plan.active} onClick={() => setGenerating(plan)} aria-label={`${plan.name}: ${monthLabel(month)} için borç oluştur`}>
                         Bu ayı oluştur

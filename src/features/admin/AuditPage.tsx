@@ -91,7 +91,7 @@ function AuditContent({ site }: { site: AdminSite }) {
         aria-label="Süzgeçler"
       >
         <div className="space-y-1.5">
-          <label htmlFor="au-table" className="text-sm font-medium">Kayıt türü</label>
+          <label htmlFor="au-table" className="block text-sm font-medium">Kayıt türü</label>
           <NativeSelect id="au-table" value={draft.table} onChange={(e) => setDraft({ ...draft, table: e.target.value })} className="w-48">
             <option value="">Tümü</option>
             {Object.entries(TABLE_LABEL).map(([value, label]) => (
@@ -100,7 +100,7 @@ function AuditContent({ site }: { site: AdminSite }) {
           </NativeSelect>
         </div>
         <div className="space-y-1.5">
-          <label htmlFor="au-action" className="text-sm font-medium">İşlem</label>
+          <label htmlFor="au-action" className="block text-sm font-medium">İşlem</label>
           <NativeSelect id="au-action" value={draft.action} onChange={(e) => setDraft({ ...draft, action: e.target.value })} className="w-36">
             <option value="">Tümü</option>
             {Object.entries(ACTION_LABEL).map(([value, label]) => (
@@ -109,15 +109,15 @@ function AuditContent({ site }: { site: AdminSite }) {
           </NativeSelect>
         </div>
         <div className="space-y-1.5">
-          <label htmlFor="au-actor" className="text-sm font-medium">Kim (ad)</label>
+          <label htmlFor="au-actor" className="block text-sm font-medium">Kim (ad)</label>
           <Input id="au-actor" value={draft.actor} onChange={(e) => setDraft({ ...draft, actor: e.target.value })} className="w-44" autoComplete="off" />
         </div>
         <div className="space-y-1.5">
-          <label htmlFor="au-from" className="text-sm font-medium">Başlangıç</label>
+          <label htmlFor="au-from" className="block text-sm font-medium">Başlangıç</label>
           <Input id="au-from" type="date" value={draft.from} onChange={(e) => setDraft({ ...draft, from: e.target.value })} className="w-40" />
         </div>
         <div className="space-y-1.5">
-          <label htmlFor="au-to" className="text-sm font-medium">Bitiş</label>
+          <label htmlFor="au-to" className="block text-sm font-medium">Bitiş</label>
           <Input id="au-to" type="date" value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} className="w-40" />
         </div>
         <Button type="submit" disabled={bad}>Süz</Button>

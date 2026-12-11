@@ -57,11 +57,11 @@ export function SiteGate({
           {site && sites.length === 1 && <p className="mt-1 text-sm text-muted-foreground">{site.name}</p>}
         </div>
         {site && (
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="flex w-full flex-wrap items-end gap-3 sm:w-auto">
             {sites.length > 1 && !hidePicker && (
-              <div className="space-y-1.5">
+              <div className="w-full space-y-1.5 sm:w-auto">
                 <Label htmlFor="site-select">Site</Label>
-                <NativeSelect id="site-select" value={showAll ? ALL : site.id} onChange={(event) => (event.target.value === ALL ? setParams({ site: ALL }) : selectSite(event.target.value))} className="w-56">
+                <NativeSelect id="site-select" value={showAll ? ALL : site.id} onChange={(event) => (event.target.value === ALL ? setParams({ site: ALL }) : selectSite(event.target.value))} className="w-full sm:w-56">
                   {allSites && <option value={ALL}>Tüm siteler ({sites.length})</option>}
                   {sites.map((s) => (
                     <option key={s.id} value={s.id}>

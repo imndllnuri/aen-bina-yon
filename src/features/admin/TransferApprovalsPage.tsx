@@ -23,7 +23,7 @@ function NoticeTable({ rows, emptyText, onOpen }: { rows: AdminNoticeRow[]; empt
   }
   return (
     <div className="overflow-x-auto rounded-lg border">
-      <Table>
+      <Table className="phone-cards">
         <TableHeader>
           <TableRow>
             <TableHead>Daire</TableHead>
@@ -41,17 +41,17 @@ function NoticeTable({ rows, emptyText, onOpen }: { rows: AdminNoticeRow[]; empt
           {rows.map((row) => (
             <TableRow key={row.id}>
               <TableCell className="whitespace-nowrap font-medium">{row.unitLabel}</TableCell>
-              <TableCell>
+              <TableCell data-label="Gönderen">
                 <div>{row.senderFullName ?? '—'}</div>
                 <div className="text-xs text-muted-foreground">Slipte: {row.senderName}</div>
               </TableCell>
-              <TableCell className="text-right tabular-nums">{formatKurus(row.amountKurus)}</TableCell>
-              <TableCell className="whitespace-nowrap">{formatDate(row.sentOn)}</TableCell>
-              <TableCell className="whitespace-nowrap">{formatDateTime(row.createdAt)}</TableCell>
-              <TableCell>
+              <TableCell data-label="Tutar" className="text-right tabular-nums">{formatKurus(row.amountKurus)}</TableCell>
+              <TableCell data-label="Gönderim" className="whitespace-nowrap">{formatDate(row.sentOn)}</TableCell>
+              <TableCell data-label="Bildirim" className="whitespace-nowrap">{formatDateTime(row.createdAt)}</TableCell>
+              <TableCell data-label="Durum">
                 <NoticeStatusBadge status={row.status} paymentStatus={row.paymentStatus} />
               </TableCell>
-              <TableCell className="text-right">
+              <TableCell data-label="İşlemler" className="text-right">
                 <Button variant={row.status === 'pending' ? 'default' : 'ghost'} size="sm" onClick={() => onOpen(row)} aria-label={`${row.unitLabel} ${formatKurus(row.amountKurus)} bildirimini aç`}>
                   {row.status === 'pending' ? 'İncele' : 'Ayrıntı'}
                 </Button>

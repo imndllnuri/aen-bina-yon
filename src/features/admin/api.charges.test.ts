@@ -38,6 +38,20 @@ describe('fetchCharges: the paid amount and status come from the database view',
     expect(callsTo(lines.calls, 'eq')).toEqual(expect.arrayContaining([['units.blocks.site_id', 's1'], ['period', '2026-11-01'], ['charge_type_id', 't1'], ['units.block_id', 'bl1']]))
   })
 
+  it('several sites: only the lines of the given flats, in both queries, and never without flats', async () => {
+    const lines = stubQuery({ data: [] })
+    const statuses = stubQuery({ data: [] })
+    client.from.mockReturnValueOnce(lines.query).mockReturnValueOnce(statuses.query)
+    await fetchCharges(null, { ...NO_FILTERS, unitIds: ['u1', 'u9'] })
+    for (const { calls } of [lines, statuses]) {
+      expect(callsTo(calls, 'in')).toEqual([['unit_id', ['u1', 'u9']]])
+      expect(callsTo(calls, 'eq')).toEqual([])
+    }
+    client.from.mockClear()
+    expect(await fetchCharges(null, NO_FILTERS)).toEqual({ rows: [], truncated: false })
+    expect(client.from).not.toHaveBeenCalled()
+  })
+
   it('merges the paid amount and the status into each line: paid, partly paid and unpaid', async () => {
     client.from
       .mockReturnValueOnce(stubQuery({ data: [charge('c1', '2026-11-01T00:01:00Z'), charge('c2', '2026-11-01T00:02:00Z'), charge('c3', '2026-11-01T00:03:00Z', { due_date: '2026-01-01' })] }).query)

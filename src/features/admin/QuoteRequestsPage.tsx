@@ -55,7 +55,7 @@ function NoteDialog({ quote, onOpenChange }: { quote: QuoteRow; onOpenChange: (o
           </div>
         )}
         <div className="space-y-1.5">
-          <label htmlFor="quote-note" className="text-sm font-medium">Notunuz (yalnızca yöneticiler görür)</label>
+          <label htmlFor="quote-note" className="block text-sm font-medium">Notunuz (yalnızca yöneticiler görür)</label>
           <Textarea id="quote-note" value={note} onChange={(e) => setNote(e.target.value)} rows={4} maxLength={1000} />
         </div>
         <FormError message={error} />
@@ -98,7 +98,7 @@ export function QuoteRequestsPage() {
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1.5">
-          <label htmlFor="quote-filter" className="text-sm font-medium">Durum</label>
+          <label htmlFor="quote-filter" className="block text-sm font-medium">Durum</label>
           <NativeSelect id="quote-filter" value={filter} onChange={(e) => setFilter(e.target.value)} className="w-48">
             <option value="">Tümü ({quotes.data?.length ?? 0})</option>
             {QUOTE_STATUS.map((s) => (

@@ -121,7 +121,7 @@ function UnitsContent({ site, manySites }: { site: AdminSite; manySites: boolean
         <div className="space-y-3 rounded-xl border bg-card p-4">
           <div className="flex flex-wrap items-end gap-3">
             <div className="min-w-56 flex-1 space-y-1.5">
-              <label htmlFor="units-search" className="text-sm font-medium">
+              <label htmlFor="units-search" className="block text-sm font-medium">
                 Search
               </label>
               <Input
@@ -134,7 +134,7 @@ function UnitsContent({ site, manySites }: { site: AdminSite; manySites: boolean
               />
             </div>
             <div className="space-y-1.5">
-              <label htmlFor="units-type" className="text-sm font-medium">
+              <label htmlFor="units-type" className="block text-sm font-medium">
                 Type
               </label>
               <NativeSelect id="units-type" value={filters.type} onChange={(event) => setFilters((f) => ({ ...f, type: event.target.value as TypeFilter }))}>
@@ -145,7 +145,7 @@ function UnitsContent({ site, manySites }: { site: AdminSite; manySites: boolean
               </NativeSelect>
             </div>
             <div className="space-y-1.5">
-              <label htmlFor="units-status" className="text-sm font-medium">
+              <label htmlFor="units-status" className="block text-sm font-medium">
                 Status
               </label>
               <NativeSelect id="units-status" value={filters.status} onChange={(event) => setFilters((f) => ({ ...f, status: event.target.value as StatusFilter }))}>
@@ -227,7 +227,7 @@ function UnitsContent({ site, manySites }: { site: AdminSite; manySites: boolean
               <p className="p-4 text-sm text-muted-foreground">Bu blokta henüz daire yok.</p>
             ) : (
               <div className="overflow-x-auto">
-                <Table>
+                <Table className="phone-cards">
                   <TableHeader>
                     <TableRow>
                       <TableHead>Kapı no</TableHead>
@@ -245,20 +245,20 @@ function UnitsContent({ site, manySites }: { site: AdminSite; manySites: boolean
                       const residents = currentResidents(unit, today)
                       return (
                         <TableRow key={unit.id}>
-                          <TableCell className="font-medium">{unit.doorNo}</TableCell>
-                          <TableCell>{unit.floor ?? '—'}</TableCell>
-                          <TableCell>
+                          <TableCell className="font-medium" data-title="Daire">{unit.doorNo}</TableCell>
+                          <TableCell data-label="Kat">{unit.floor ?? '—'}</TableCell>
+                          <TableCell data-label="Tip">
                             <div>{typeLabel(unit.type)}</div>
                             {isBusinessUnit(unit.type) && (
                               <div className="text-xs text-muted-foreground">{businesses.data.get(unit.id)?.business_name ?? 'No store details yet'}</div>
                             )}
                           </TableCell>
-                          <TableCell className="text-right tabular-nums">{unit.grossM2 === null ? '—' : number.format(unit.grossM2)}</TableCell>
-                          <TableCell className="text-right tabular-nums">{unit.landShare === null ? '—' : number.format(unit.landShare)}</TableCell>
-                          <TableCell>
+                          <TableCell data-label="Brüt m²" className="text-right tabular-nums">{unit.grossM2 === null ? '—' : number.format(unit.grossM2)}</TableCell>
+                          <TableCell data-label="Arsa payı" className="text-right tabular-nums">{unit.landShare === null ? '—' : number.format(unit.landShare)}</TableCell>
+                          <TableCell data-label="Durum">
                             <Badge variant={unit.status === 'occupied' ? 'secondary' : 'outline'}>{unit.status === 'occupied' ? 'Dolu' : 'Boş'}</Badge>
                           </TableCell>
-                          <TableCell>
+                          <TableCell data-label="Sakinler">
                             {residents.length === 0 ? (
                               <span className="text-muted-foreground">—</span>
                             ) : (
@@ -272,7 +272,7 @@ function UnitsContent({ site, manySites }: { site: AdminSite; manySites: boolean
                               </ul>
                             )}
                           </TableCell>
-                          <TableCell className="text-right">
+                          <TableCell data-label="İşlemler" className="text-right">
                             <div className="flex justify-end gap-1">
                               {residents.length > 0 && (
                                 <SendReminderButton

@@ -39,7 +39,7 @@ function RequestTable({ rows, emptyText }: { rows: AdminRequestListItem[]; empty
   }
   return (
     <div className="overflow-x-auto rounded-lg border">
-      <Table>
+      <Table className="phone-cards">
         <TableHeader>
           <TableRow>
             <TableHead>Daire</TableHead>
@@ -56,20 +56,20 @@ function RequestTable({ rows, emptyText }: { rows: AdminRequestListItem[]; empty
           {rows.map((row) => (
             <TableRow key={row.id}>
               <TableCell className="whitespace-nowrap font-medium">{row.unitLabel}</TableCell>
-              <TableCell className="max-w-xs">
+              <TableCell data-label="Talep" className="max-w-xs">
                 <div className="truncate font-medium">{row.title}</div>
                 <div className="text-xs text-muted-foreground">{categoryLabel(row.category)}</div>
               </TableCell>
-              <TableCell>{row.requesterName ?? '—'}</TableCell>
-              <TableCell>
+              <TableCell data-label="Sakin">{row.requesterName ?? '—'}</TableCell>
+              <TableCell data-label="Durum">
                 <div className="flex flex-wrap gap-1.5">
                   <StatusBadge status={row.status} />
                   <PriorityBadge priority={row.priority} />
                   <SlaBadge request={row} />
                 </div>
               </TableCell>
-              <TableCell className="whitespace-nowrap">{formatDate(row.createdAt)}</TableCell>
-              <TableCell className="text-right">
+              <TableCell data-label="Açılış" className="whitespace-nowrap">{formatDate(row.createdAt)}</TableCell>
+              <TableCell data-label="İşlemler" className="text-right">
                 <Button asChild variant={row.status === 'acik' ? 'default' : 'ghost'} size="sm">
                   <Link to={`/yonetim/talepler/${row.id}`} aria-label={`${row.unitLabel} ${row.title} talebini aç`}>
                     {row.status === 'acik' ? 'İncele' : 'Ayrıntı'}
@@ -148,10 +148,10 @@ function RequestsContent({ site }: { site: AdminSite }) {
           </TabsList>
         </Tabs>
         <div className="space-y-1.5">
-          <label htmlFor="req-category" className="text-sm font-medium">
+          <label htmlFor="req-category" className="block text-sm font-medium">
             Kategori
           </label>
-          <NativeSelect id="req-category" value={category} onChange={(event) => setCategory(event.target.value)} className="w-44">
+          <NativeSelect id="req-category" value={category} onChange={(event) => setCategory(event.target.value)} className="sm:w-44">
             <option value="">Tümü</option>
             {CATEGORIES.map((c) => (
               <option key={c.code} value={c.code}>
@@ -161,10 +161,10 @@ function RequestsContent({ site }: { site: AdminSite }) {
           </NativeSelect>
         </div>
         <div className="space-y-1.5">
-          <label htmlFor="req-search" className="text-sm font-medium">
+          <label htmlFor="req-search" className="block text-sm font-medium">
             Ara
           </label>
-          <Input id="req-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Başlık, daire ya da sakin" className="w-56" />
+          <Input id="req-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Başlık, daire ya da sakin" className="h-10 sm:w-56" />
         </div>
         <div className="ml-auto flex gap-1" role="group" aria-label="Görünüm">
           <Button variant={view === 'list' ? 'default' : 'outline'} size="sm" aria-pressed={view === 'list'} onClick={() => setView('list')}>
