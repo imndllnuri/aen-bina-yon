@@ -345,6 +345,31 @@ describe('Raporlar', () => {
       expect(plain(summary.textContent)).toContain('Toplam (1 ödeme)₺24,00')
       expect(plain(summary.textContent)).toContain('İptal edilen ödemeler sayılmaz')
     })
+    const total = (count: number) => [{ method: null, count, amountKurus: 2400 * count, feeKurus: 0 }] satisfies MethodTotal[]
+    it('a long list: 200 rows on the screen and more on request, but the total, the Excel file and the paper have all', async () => {
+      reports.fetchCollections.mockResolvedValue(Array.from({ length: 450 }, (_, i) => ({ ...pay(), paymentId: `p${i}` })))
+      reports.fetchCollectionsSummary.mockResolvedValue(total(450))
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      open('/yonetim/raporlar?r=tahsilat')
+      const table = await screen.findByRole('table', { name: 'Tahsilat Raporu' })
+      const drawn = () => table.querySelectorAll('tbody tr').length
+      expect(drawn()).toBe(200)
+      expect(plain(table.querySelector('tfoot')?.textContent ?? null)).toContain('Toplam (450 ödeme)₺10.800,00')
+      await user.click(screen.getByRole('button', { name: 'Daha fazla göster' }))
+      expect(drawn()).toBe(400)
+      fireEvent(window, new Event('beforeprint'))
+      expect(drawn()).toBe(450)
+      fireEvent(window, new Event('afterprint'))
+      expect(drawn()).toBe(400)
+      await user.click(screen.getByRole('button', { name: /Excel’e aktar/ }))
+      expect(xlsx.downloadXlsx.mock.calls[0]?.[1].rows).toHaveLength(450)
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+    it('warns when the list and the count of the database are different', async () => {
+      reports.fetchCollectionsSummary.mockResolvedValue(total(7))
+      open('/yonetim/raporlar?r=tahsilat')
+      expect(await screen.findByRole('alert')).toHaveTextContent('Listede 1 ödeme var, veritabanı 7 ödeme sayıyor')
+    })
     it('does not ask the database a question it would refuse: an end before the start shows a message instead', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       open('/yonetim/raporlar?r=tahsilat')

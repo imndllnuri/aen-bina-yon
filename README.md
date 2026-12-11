@@ -686,11 +686,11 @@ is about 300 flats per site, so this was left for later on purpose. Cut **withou
 
 - from about 550 flats in one site (more than 1000 residency records): the people list of "Duyuru" (choose
   persons), the report "Sakin listesi", and who read an announcement;
-- from 1000 flats in one site: Daireler, every flat picker, "Borç listesi" and "Hazirun cetveli";
-- the report "Tahsilat" (and its Excel file): more than 1000 payments in the chosen dates. **A normal site can reach
-  this** with a long date range; the totals above the list stay right.
+- from 1000 flats in one site: Daireler, every flat picker, "Borç listesi" and "Hazirun cetveli".
 
-To fix it when needed: read these lists in parts (`.range()`), or say on the page that the list is cut. Borçlandırma
+To fix it when needed: read these lists in parts, or say on the page that the list is cut. The report "Tahsilat" already
+reads every payment in parts (`fetchCollections`), draws 200 rows at a time, and warns when its number of payments is not
+the number the database counts. Borçlandırma
 (1000) and Tahsilatlar (500, or 1000 for all buildings) already say so. "Gecikme Tazminatı" draws one row per late
 debt, so it gets slow with thousands of them.
 

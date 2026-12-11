@@ -1,3 +1,4 @@
+import { todayIstanbul } from '@/lib/format'
 import { toKurus } from '@/lib/money'
 import { supabase } from '@/lib/supabase'
 
@@ -122,9 +123,52 @@ export interface CollectionRow {
   feeKurus: number
 }
 
-export async function fetchCollections(siteId: string, from: string, to: string, limit: number | null, units: UnitChoice = null): Promise<CollectionRow[]> {
-  const { data, error } = await client().rpc('report_collections', { p_site: siteId, p_from: from, p_to: to, p_limit: limit as number, ...unitsArg(units) })
+/** The API gives at most this many rows per answer (max_rows)... */
+const API_PAGE = 1000
+/** ...and report_collections itself gives at most this many, whatever is asked. */
+const REPORT_MAX = 5000
+
+async function collectionsPage(siteId: string, from: string, to: string, units: UnitChoice, offset: number) {
+  const { data, error } = await client()
+    .rpc('report_collections', { p_site: siteId, p_from: from, p_to: to, p_limit: null as unknown as number, ...unitsArg(units) })
+    .range(offset, offset + API_PAGE - 1)
   if (error) throw error
+  return data
+}
+
+/**
+ * Every payment of the period, however many there are. It is read in parts, newest first. When the function reaches its own
+ * limit, it is asked again up to the day of the oldest payment so far; that day comes twice, so a payment is kept once by its id.
+ */
+async function allCollections(siteId: string, from: string, to: string, units: UnitChoice) {
+  const found = new Map<string, Awaited<ReturnType<typeof collectionsPage>>[number]>()
+  for (let end = to; ; ) {
+    const before = found.size
+    let oldest = ''
+    let read = 0
+    let page
+    do {
+      page = await collectionsPage(siteId, from, end, units, read)
+      for (const row of page) found.set(row.payment_id, row)
+      oldest = page.at(-1)?.paid_at ?? oldest
+      read += page.length
+    } while (page.length === API_PAGE && read < REPORT_MAX)
+    if (read < REPORT_MAX) return [...found.values()]
+    // Nothing new: one single day is over the limit. Better an error than a report with missing money.
+    if (found.size === before) throw new Error('too many payments on one day')
+    end = todayIstanbul(new Date(oldest))
+  }
+}
+
+/** limit null = every payment; a number = only the newest ones. */
+export async function fetchCollections(siteId: string, from: string, to: string, limit: number | null, units: UnitChoice = null): Promise<CollectionRow[]> {
+  let data
+  if (limit === null) data = await allCollections(siteId, from, to, units)
+  else {
+    const answer = await client().rpc('report_collections', { p_site: siteId, p_from: from, p_to: to, p_limit: limit, ...unitsArg(units) })
+    if (answer.error) throw answer.error
+    data = answer.data
+  }
   return data.map((row) => ({
     paymentId: row.payment_id,
     paidAt: row.paid_at,

@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { stubQuery } from '@/test/query-stub'
 import { fetchAttendance, fetchCollections, fetchCollectionsSummary, fetchDebts, fetchKpis, fetchMonthly, fetchResidentReport, reportErrorMessage } from './api'
 
 const client = vi.hoisted(() => ({ rpc: vi.fn() }))
 vi.mock('@/lib/supabase', () => ({ supabase: client }))
-beforeEach(() => client.rpc.mockReset())
+beforeEach(() => {
+  client.rpc.mockReset() // in braces: a returned function would be called again as the clean-up
+})
 
 describe('fetchKpis', () => {
   const row = { month: '2026-11-01', accrued: 242, collected: 29, collected_for_month: 15, rate_pct: 6.2, receivable: 330.5, overdue_units: 1, overdue_amount: 103, pending_notices: 1, open_requests: 2 }
@@ -51,7 +54,7 @@ describe('the other reports ask with every argument', () => {
     expect((await fetchDebts('s1', null))[0]).toMatchObject({ balanceKurus: 32300, notDueKurus: 22000, d1to30Kurus: 300, d31to60Kurus: 1200, d61to90Kurus: 4800, over90Kurus: 4000, phone: null })
   })
   it('collections and their summary', async () => {
-    client.rpc.mockResolvedValueOnce({ data: [{ payment_id: 'p', paid_at: '2026-11-23T11:00:00Z', receipt_no: 'MKB-2026-000001', unit_label: 'A Blok · 1', payer_name: 'M', method: 'cash', amount: 24, fee: 0 }], error: null })
+    client.rpc.mockReturnValueOnce(stubQuery({ data: [{ payment_id: 'p', paid_at: '2026-11-23T11:00:00Z', receipt_no: 'MKB-2026-000001', unit_label: 'A Blok · 1', payer_name: 'M', method: 'cash', amount: 24, fee: 0 }] }).query)
     expect((await fetchCollections('s1', '2026-11-01', '2026-11-30', null))[0]).toMatchObject({ amountKurus: 2400, feeKurus: 0, receiptNo: 'MKB-2026-000001' })
     expect(client.rpc).toHaveBeenLastCalledWith('report_collections', { p_site: 's1', p_from: '2026-11-01', p_to: '2026-11-30', p_limit: null })
     client.rpc.mockResolvedValueOnce({ data: [{ method: 'cash', payment_count: 2, amount: 29, fee: 0 }, { method: null, payment_count: 3, amount: 39, fee: 0 }], error: null })
@@ -67,10 +70,42 @@ describe('the other reports ask with every argument', () => {
     expect((await fetchAttendance('s1'))[0]).toEqual({ unitId: 'u', blockName: 'A', doorNo: '1', owners: null, landShare: 100, sharePct: 33.3333, totalLandShare: 300, unitCount: 3 })
   })
   it('every report throws what the database says', async () => {
-    client.rpc.mockResolvedValue({ data: null, error: { message: 'range_invalid' } })
+    client.rpc.mockImplementation(() => stubQuery({ data: null, error: { message: 'range_invalid' } }).query)
     for (const call of [() => fetchMonthly('s', 'a', 'b'), () => fetchDebts('s', null), () => fetchCollections('s', 'a', 'b', null), () => fetchCollectionsSummary('s', 'a', 'b'), () => fetchResidentReport('s'), () => fetchAttendance('s')]) {
       await expect(call()).rejects.toMatchObject({ message: 'range_invalid' })
     }
+  })
+})
+
+describe('fetchCollections reads every payment', () => {
+  type Args = { p_from: string; p_to: string; p_limit: number | null }
+  /** A database with these payments (newest first): the function gives 5000 at most, the API 1000 per answer. */
+  const database = (payments: { payment_id: string; paid_at: string }[]) =>
+    client.rpc.mockImplementation((_name: string, args: Args) => {
+      const day = (at: string) => new Date(Date.parse(at) + 3 * 3600_000).toISOString().slice(0, 10) // Istanbul
+      const rows = payments.filter((p) => day(p.paid_at) >= args.p_from && day(p.paid_at) <= args.p_to).slice(0, args.p_limit ?? 5000)
+      const answer = (from: number, to: number) => Promise.resolve({ data: rows.slice(from, Math.min(to + 1, from + 1000)).map((r) => ({ ...r, amount: 1, fee: 0 })), error: null })
+      return Object.assign(answer(0, 999), { range: answer })
+    })
+  const many = (count: number, perDay: number) =>
+    Array.from({ length: count }, (_, i) => ({ payment_id: `p${i}`, paid_at: new Date(Date.parse('2026-12-31T22:30:00Z') - 864e5 - Math.floor(i / perDay) * 864e5).toISOString() }))
+  const read = async () => (await fetchCollections('s1', '2025-01-01', '2026-12-31', null)).map((r) => r.paymentId)
+
+  it.each([0, 1, 999, 1000, 1001, 4999, 5000, 5001, 12345])('%i payments: each one once, in order', async (count) => {
+    const payments = many(count, 300) // 22:30 UTC is the next day in Istanbul
+    database(payments)
+    expect(await read()).toEqual(payments.map((p) => p.payment_id))
+  })
+
+  it('gives an error, not a short list, when one day alone is over the limit', async () => {
+    database(many(6000, 6000))
+    await expect(read()).rejects.toThrow('too many payments on one day')
+  })
+
+  it('asks once when only the newest are wanted', async () => {
+    database(many(3000, 300))
+    expect(await fetchCollections('s1', '2025-01-01', '2026-12-31', 10)).toHaveLength(10)
+    expect(client.rpc).toHaveBeenCalledTimes(1)
   })
 })
 

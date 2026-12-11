@@ -32,6 +32,7 @@ function ReportFrame({
   emptyText,
   periodText,
   scopeText,
+  step,
 }: {
   id: ReportId
   site: AdminSite
@@ -43,6 +44,8 @@ function ReportFrame({
   periodText?: string
   /** The chosen blocks / flats, printed under the title ("" = the whole site). */
   scopeText?: string
+  /** Rows on the screen at first (a long report) */
+  step?: number
 }) {
   const today = todayIstanbul()
   return (
@@ -72,7 +75,7 @@ function ReportFrame({
       {state.isPending && <LoadingBlock />}
       {state.isError && <ErrorBlock text={reportErrorMessage(state.error)} onRetry={() => state.refetch()} />}
       {extra}
-      {sheet && <ReportTable sheet={sheet} caption={REPORT_TITLE[id]} emptyText={emptyText} />}
+      {sheet && <ReportTable sheet={sheet} caption={REPORT_TITLE[id]} emptyText={emptyText} step={step} />}
     </section>
   )
 }
@@ -119,9 +122,13 @@ function CollectionsReport({ site, scope }: { site: AdminSite; scope: Scope }) {
   const query = useCollections(site.id, safeFrom, safeTo, null, scope.units)
   const summary = useCollectionsSummary(site.id, safeFrom, safeTo, scope.units)
   const sheet = useMemo(() => (valid && query.data ? collectionsSheet(query.data) : null), [valid, query.data])
+  // The database counts the payments too. A different number means the list is not complete (or a payment came in between): never hide that.
+  const counted = summary.data?.find((row) => row.method === null)?.count
+  const incomplete = valid && query.data !== undefined && counted !== undefined && !query.isFetching && !summary.isFetching && query.data.length !== counted
   return (
     <ReportFrame
       id="tahsilat"
+      step={200}
       scopeText={scope.text}
       site={site}
       sheet={sheet}
@@ -150,6 +157,24 @@ function CollectionsReport({ site, scope }: { site: AdminSite; scope: Scope }) {
             <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm print:hidden">
               Başlangıç tarihi bitişten önce olmalı ve aralık yaklaşık 3 yılı geçmemeli.
             </p>
+          )}
+          {incomplete && (
+            <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm">
+              <p>
+                Listede {query.data?.length} ödeme var, veritabanı {counted} ödeme sayıyor. Liste eksik olabilir ya da az önce bir ödeme değişti.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                className="print:hidden"
+                onClick={() => {
+                  void query.refetch()
+                  void summary.refetch()
+                }}
+              >
+                Yenile
+              </Button>
+            </div>
           )}
           {valid && summary.data && summary.data.length > 0 && (
             <div className="rounded-lg border bg-card p-3 text-sm" aria-label="Yönteme göre toplam">
