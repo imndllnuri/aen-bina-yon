@@ -127,7 +127,8 @@ and `/#/yonetim/sakinler` (residents, invites, status, moved out, deactivate).
 - **Deactivated people** keep their history but see nothing. Open tabs notice this when the person
   comes back to the tab (the account is re-checked on focus).
 - **Which site am I in?** `/#/yonetim/siteler` lists the blocks of each site; a click opens the site's own page
-  (`SiteDetailPage`: figures, blocks with owners and tenants, a link to every page). Links made with `siteLink()` carry
+  (`SiteDetailPage`: figures, blocks with owners and tenants, a link to every page). Each block has a page too (`BlockDetailPage`, `/siteler/<site>/bloklar/<block>`): its debts, flats and actions.
+  Links made with `siteLink()` carry
   `?site=<id>` (and `&blok=<id>`), so they open the right site in a new tab too. Pages with a site picker show the site name.
   Borçlandırma has the same "Tüm siteler" for the debts of a person or flat.
   Daireler also has "Tüm siteler" (`?site=all`): only a search bar; it finds flats in every site by person, site, block and door.
@@ -706,6 +707,20 @@ Never run `supabase/seed.sql` on a customer project: it adds demo data and turns
 | `src/components/ui/` | shadcn/ui components (generated code, edit freely) |
 | `src/index.css` | Theme tokens: "Derin Teal + Sıcak Amber", light and dark |
 | `.github/workflows/deploy.yml` | Lint, test, build, deploy to Pages on every push to `main` |
+
+## To do: CAPTCHA on the login (waits for a Cloudflare account)
+
+Stops programs that try thousands of passwords. It does not have to wait for the domain: a widget has a list of addresses.
+
+1. **The owner:** free account at cloudflare.com > Turnstile > add a widget, type **Managed**, hostname `imndllnuri.github.io` (add the own domain later).
+   It gives a **site key** (public) and a **secret key** (never in a chat or in this repository).
+2. **Code first:** the site key as a `VITE_` variable; the widget's token goes with `signInWithPassword` and `resetPasswordForEmail`, and also with
+   `checkPassword` (Profile page: it logs in too). Publish this and try it.
+3. **Only then** the owner turns CAPTCHA on in Supabase (Authentication > Attack Protection, provider Turnstile, secret key). Turned on before step 2
+   is live, **nobody can log in**. To go back: turn it off there.
+
+Also open before real customers: own domain and hosting (not GitHub Pages), Supabase Pro (backups), real company details in `src/config/site.ts`,
+custom SMTP, the fake card payment and SMS code off, `seed-scale.mjs --remove --live`, KVKK texts checked by a lawyer.
 
 ## Limits: big sites (for later)
 

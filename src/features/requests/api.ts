@@ -51,6 +51,7 @@ export interface RequestListItem {
 }
 
 export interface AdminRequestListItem extends RequestListItem {
+  blockName: string
   unitLabel: string
   requesterId: string | null
   requesterName: string | null
@@ -153,6 +154,7 @@ export async function fetchSiteRequests(siteId: string): Promise<AdminRequestLis
   if (done.error) throw done.error
   return [...open.data, ...done.data].map((row) => ({
     ...toListItem(row),
+    blockName: row.units.blocks.name,
     unitLabel: `${row.units.blocks.name} · ${row.units.door_no}`,
     requesterId: row.requester_id,
     requesterName: row.requester?.full_name ?? null,

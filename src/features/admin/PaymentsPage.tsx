@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -18,7 +19,7 @@ import { SiteGate } from './components/SiteGate'
 import { matchesPayment } from './lib/payments'
 import { adminKeys, useAdminPayments, useRefreshCharges, useSelectedSite } from './queries'
 
-function PaymentsContent({ site, manualOpen, onManualOpenChange }: { site: AdminSite; manualOpen: boolean; onManualOpenChange: (open: boolean) => void }) {
+function PaymentsContent({ site, manualOpen, manualBlock, onManualOpenChange }: { site: AdminSite; manualOpen: boolean; manualBlock: string | null; onManualOpenChange: (open: boolean) => void }) {
   const { sites } = useSelectedSite()
   // "This site" or every building this admin manages (the second one only makes sense with more than one).
   const [scope, setScope] = useState<'site' | 'all'>('site')
@@ -92,7 +93,7 @@ function PaymentsContent({ site, manualOpen, onManualOpenChange }: { site: Admin
 
   return (
     <>
-      <ManualPaymentDialog open={manualOpen} onOpenChange={onManualOpenChange} site={site} sites={sites} />
+      <ManualPaymentDialog open={manualOpen} onOpenChange={onManualOpenChange} site={site} sites={sites} initialBlockId={manualBlock} />
       {controls}
       {payments.data.length > 0 && (
         <p role="status" className="text-sm text-muted-foreground">
@@ -194,14 +195,27 @@ function PaymentsContent({ site, manualOpen, onManualOpenChange }: { site: Admin
 
 /** Tahsilatlar: every payment of the site, its receipt, cancelling a payment, and "Elle ödeme gir" (cash, office card, havale). Refunds come later. */
 export function AdminPaymentsPage() {
-  const [manualOpen, setManualOpen] = useState(false)
+  // ?elle=1&blok=... (from a block's page): the payment window is open and the block is chosen. The address is cleaned at once.
+  const [params, setParams] = useSearchParams()
+  const [manualOpen, setManualOpen] = useState(() => params.get('elle') === '1')
+  const [manualBlock, setManualBlock] = useState(() => (params.get('elle') === '1' ? params.get('blok') : null))
+  useEffect(() => {
+    if (!params.has('elle')) return
+    const next = new URLSearchParams(params)
+    next.delete('elle')
+    setParams(next, { replace: true })
+  }, [params, setParams])
+  const changeManual = (open: boolean) => {
+    setManualOpen(open)
+    if (!open) setManualBlock(null)
+  }
   return (
     <SiteGate
       title="Tahsilatlar"
       description="Sakinlerin yaptığı ve sizin kaydettiğiniz ödemeler, makbuzlarıyla. Hatalı ya da deneme bir ödemeyi iptal edebilirsiniz."
       actions={() => <Button onClick={() => setManualOpen(true)}>Elle ödeme gir</Button>}
     >
-      {(site) => <PaymentsContent site={site} manualOpen={manualOpen} onManualOpenChange={setManualOpen} />}
+      {(site) => <PaymentsContent site={site} manualOpen={manualOpen} manualBlock={manualBlock} onManualOpenChange={changeManual} />}
     </SiteGate>
   )
 }

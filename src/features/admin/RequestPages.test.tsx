@@ -29,7 +29,7 @@ const routes = [
 
 const row = (over: Partial<AdminRequestListItem> = {}): AdminRequestListItem => ({
   id: 'r1', unitId: 'u1', category: 'asansor', title: 'Asansör takılıyor', priority: 'normal', status: 'acik', rating: null,
-  createdAt: '2026-11-20T08:00:00Z', updatedAt: '2026-11-20T08:00:00Z', resolvedAt: null, unitLabel: 'A Blok · 1', requesterId: 'p1', requesterName: 'Kemal Kiracı', ...over,
+  createdAt: '2026-11-20T08:00:00Z', updatedAt: '2026-11-20T08:00:00Z', resolvedAt: null, blockName: 'A Blok', unitLabel: 'A Blok · 1', requesterId: 'p1', requesterName: 'Kemal Kiracı', ...over,
 })
 const detail = (over: Partial<RequestDetail> = {}): RequestDetail => ({
   ...row(), siteId: 's1', requesterId: 'p1', createdBy: 'p1', description: 'Üç gündür takılıyor', location: 'Zemin kat', ratedAt: null, unitLabel: 'A Blok · 1',
@@ -114,7 +114,7 @@ describe('Talepler (the admin list)', () => {
     const user = setup()
     requests.fetchSiteRequests.mockResolvedValue([
       row({ id: 'r1', title: 'Asansör takılıyor', category: 'asansor' }),
-      row({ id: 'r2', title: 'Su kaçağı', category: 'su_tesisati', unitLabel: 'B Blok · 7', requesterName: 'Zeynep Hanım' }),
+      row({ id: 'r2', title: 'Su kaçağı', category: 'su_tesisati', blockName: 'B Blok', unitLabel: 'B Blok · 7', requesterName: 'Zeynep Hanım' }),
     ])
     open('/yonetim/talepler')
     await screen.findByText('Su kaçağı')

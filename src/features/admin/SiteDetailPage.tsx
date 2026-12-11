@@ -9,8 +9,9 @@ import { formatKurus } from '@/lib/money'
 import type { AdminSite } from './api'
 import { ContractLine } from './components/ContractLine'
 import { SiteDialog } from './components/SiteDialog'
-import { currentResidents } from './lib/resident-search'
-import { formatSiteAddress, siteLink } from './lib/sites'
+import { ActionGroup, Figure } from './components/PlaceParts'
+import { countPeople } from './lib/resident-search'
+import { blockPath, formatSiteAddress, siteLink } from './lib/sites'
 import { useBlocks, useOwnedCompanies, useRefreshSites, useRememberSite, useSelectedSite, useSiteContracts, useUnits } from './queries'
 
 /** Everything that can be done for one site. `page` is the address after /yonetim/. */
@@ -45,16 +46,6 @@ const ACTIONS: { title: string; items: { page: string; label: string; hint: stri
   },
 ]
 
-function Figure({ label, value, note, to }: { label: string; value: string; note?: string; to: string }) {
-  return (
-    <Link to={to} className="min-w-0 rounded-xl border bg-card p-3 transition-colors hover:border-primary sm:p-4">
-      <span className="block text-sm text-muted-foreground">{label}</span>
-      <span className="block text-base font-semibold break-words tabular-nums sm:text-2xl">{value}</span>
-      {note && <span className="block text-xs text-muted-foreground">{note}</span>}
-    </Link>
-  )
-}
-
 function SiteDetail({ site }: { site: AdminSite }) {
   useRememberSite(site.id) // the menu on the left works on this site from now on
   const today = todayIstanbul()
@@ -66,13 +57,7 @@ function SiteDetail({ site }: { site: AdminSite }) {
   const refresh = useRefreshSites()
   const [editing, setEditing] = useState(false)
 
-  /** How many different people, so an owner of two flats counts once. */
-  const count = (blockId: string | null) => {
-    const own = (units.data ?? []).filter((u) => blockId === null || u.blockId === blockId)
-    const people = own.flatMap((u) => currentResidents(u, today))
-    const of = (relation: 'owner' | 'tenant') => new Set(people.filter((r) => r.relation === relation).map((r) => r.profileId)).size
-    return { flats: own.length, owners: of('owner'), tenants: of('tenant') }
-  }
+  const count = (blockId: string | null) => countPeople((units.data ?? []).filter((u) => blockId === null || u.blockId === blockId), today)
   const all = count(null)
 
   return (
@@ -105,22 +90,7 @@ function SiteDetail({ site }: { site: AdminSite }) {
           Bu site için işlemler
         </h2>
         {ACTIONS.map((group) => (
-          <div key={group.title} className="space-y-2">
-            <h3 className="text-sm font-medium text-muted-foreground">{group.title}</h3>
-            <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {group.items.map(({ page, label, hint, icon: Icon }) => (
-                <li key={label}>
-                  <Link to={siteLink(page, site.id)} className="flex h-full items-center gap-3 rounded-lg border bg-card p-3 transition-colors hover:border-primary">
-                    <Icon className="size-5 shrink-0 text-primary" aria-hidden="true" />
-                    <span>
-                      <span className="block font-medium">{label}</span>
-                      <span className="block text-xs text-muted-foreground">{hint}</span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <ActionGroup key={group.title} title={group.title} items={group.items.map(({ page, ...item }) => ({ ...item, to: siteLink(page, site.id) }))} />
         ))}
       </section>
 
@@ -151,14 +121,17 @@ function SiteDetail({ site }: { site: AdminSite }) {
             {blocks.data.map((block) => {
               const { flats, owners, tenants } = count(block.id)
               return (
-                <li key={block.id} className="space-y-2 rounded-lg border bg-card p-3">
+                <li key={block.id} className="relative space-y-2 rounded-lg border bg-card p-3 transition-colors focus-within:border-primary hover:border-primary">
                   <div>
-                    <p className="font-medium">{block.name}</p>
+                    {/* the link covers the whole card; the buttons lie above it */}
+                    <Link to={blockPath(site.id, block.id)} className="font-medium underline-offset-4 outline-none after:absolute after:inset-0 hover:underline">
+                      {block.name}
+                    </Link>
                     <p className="text-sm text-muted-foreground">
                       {flats} daire · {owners} malik · {tenants} kiracı
                     </p>
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="relative flex w-fit flex-wrap gap-2">
                     <Button asChild size="sm" variant="outline">
                       <Link to={siteLink('daireler', site.id, block.id)} aria-label={`${block.name} daireleri`}>
                         <Building2 aria-hidden="true" /> Daireler

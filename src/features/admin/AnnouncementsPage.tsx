@@ -155,24 +155,31 @@ function AnnouncementsContent({ site, composeOpen, onComposeOpenChange, preset }
 /** Duyurular (admin): write, schedule, publish, take back, and see who read. */
 export function AdminAnnouncementsPage() {
   // The dashboard sends people here with ?yeni=1 (open the window) and ?hedef=borclular (the debtors are chosen, a reminder text is ready).
+  // The page of a block uses ?yeni=1&site=...&blok=... (that block is chosen).
   const [params, setParams] = useSearchParams()
   const [composeOpen, setComposeOpen] = useState(() => params.get('yeni') === '1')
-  const [preset] = useState<AnnouncementPreset | null>(() =>
+  const [preset, setPreset] = useState<AnnouncementPreset | null>(() =>
     params.get('hedef') === 'borclular'
       ? { title: 'Ödeme hatırlatması', body: 'Sayın sakinimiz, ödenmemiş borcunuz görünüyor. Güncel borcunuzu “Borçlarım” sayfasından görüp ödeyebilirsiniz. Ödemenizi yaptıysanız bu mesajı dikkate almayın. Teşekkür ederiz.', audience: 'debtors' }
-      : null,
+      : params.get('yeni') === '1' && params.get('site') && params.get('blok')
+        ? { block: { siteId: params.get('site') ?? '', id: params.get('blok') ?? '' } }
+        : null,
   )
   // the address is cleaned at once, so a reload does not open the window again
   useEffect(() => {
     if (params.has('yeni') || params.has('hedef')) setParams({}, { replace: true })
   }, [params, setParams])
+  const changeCompose = (open: boolean) => {
+    setComposeOpen(open)
+    if (!open) setPreset((old) => (old?.block ? null : old)) // the next announcement is not silently for one block only
+  }
   return (
     <SiteGate
       title="Duyurular"
       description="Sakinlere duyuru gönderin: tüm siteye, bloklara, dairelere ya da kişilere. Kaç kişiye gideceğini yayınlamadan önce görürsünüz; sonra kimin okuduğunu izlersiniz."
       actions={() => <Button onClick={() => setComposeOpen(true)}>Yeni duyuru</Button>}
     >
-      {(site) => <AnnouncementsContent site={site} composeOpen={composeOpen} onComposeOpenChange={setComposeOpen} preset={preset} />}
+      {(site) => <AnnouncementsContent site={site} composeOpen={composeOpen} onComposeOpenChange={changeCompose} preset={preset} />}
     </SiteGate>
   )
 }

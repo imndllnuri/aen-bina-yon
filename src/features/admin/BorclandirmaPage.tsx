@@ -1,5 +1,6 @@
 import { Layers, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { AdminSite } from './api'
@@ -18,7 +19,24 @@ function BorclandirmaContent({ site }: { site: AdminSite }) {
   const types = useChargeTypes(site.companyId)
   const refresh = useRefreshCharges(site.id)
   const [single, setSingle] = useState(false)
-  const [bulk, setBulk] = useState(false)
+  // ?toplu=1 (from a block's page): the window is open, with the block of ?blok= chosen. The preview and the approval are the same as always.
+  const [params, setParams] = useSearchParams()
+  const [bulk, setBulk] = useState(() => params.get('toplu') === '1')
+  const [bulkBlock, setBulkBlock] = useState(() => (params.get('toplu') === '1' ? params.get('blok') : null))
+  const onBulkOpenChange = (open: boolean) => {
+    setBulk(open)
+    if (open) return
+    setBulkBlock(null) // the next time the window starts as usual, with the whole site
+    if (params.has('toplu'))
+      setParams(
+        (old) => {
+          const next = new URLSearchParams(old)
+          next.delete('toplu')
+          return next
+        },
+        { replace: true, preventScrollReset: true },
+      )
+  }
 
   if (blocks.isPending || units.isPending || types.isPending) return <LoadingBlock />
   if (blocks.isError || units.isError || types.isError) {
@@ -78,7 +96,7 @@ function BorclandirmaContent({ site }: { site: AdminSite }) {
         </TabsContent>
       </Tabs>
 
-      <BulkChargeDialog open={bulk} onOpenChange={setBulk} {...shared} onCreated={refresh} />
+      <BulkChargeDialog open={bulk} onOpenChange={onBulkOpenChange} initialBlockId={blocks.data.some((b) => b.id === bulkBlock) ? bulkBlock : null} {...shared} onCreated={refresh} />
       <SingleChargeDialog open={single} onOpenChange={setSingle} {...shared} onCreated={refresh} />
     </>
   )

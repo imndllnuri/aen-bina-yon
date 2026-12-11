@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderRoutes, signedInState } from '@/test/render'
 import type { UnitRow } from './api'
+import { BlockDetailPage } from './BlockDetailPage'
 import { SiteDetailPage } from './SiteDetailPage'
 import { SitesPage } from './SitesPage'
 import { UnitsPage } from './UnitsPage'
@@ -11,12 +12,15 @@ const api = vi.hoisted(() => ({
   fetchAdminSites: vi.fn(), fetchOwnedCompanies: vi.fn(), fetchSiteContracts: vi.fn(), fetchBlocksBySite: vi.fn(), fetchBlocks: vi.fn(), fetchUnits: vi.fn(), fetchBusinesses: vi.fn(), fetchOwnerContacts: vi.fn(),
 }))
 vi.mock('./api', async (importOriginal) => ({ ...(await importOriginal<typeof import('./api')>()), ...api }))
-const reports = vi.hoisted(() => ({ fetchKpis: vi.fn() }))
+const requests = vi.hoisted(() => ({ fetchSiteRequests: vi.fn() }))
+vi.mock('@/features/requests/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/features/requests/api')>()), ...requests }))
+const reports = vi.hoisted(() => ({ fetchKpis: vi.fn(), fetchDebts: vi.fn() }))
 vi.mock('@/features/reports/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/features/reports/api')>()), ...reports }))
 
 const routes = [
   { path: '/yonetim/siteler', element: <SitesPage /> },
   { path: '/yonetim/siteler/:siteId', element: <SiteDetailPage /> },
+  { path: '/yonetim/siteler/:siteId/bloklar/:blockId', element: <BlockDetailPage /> },
   { path: '/yonetim/daireler', element: <UnitsPage /> },
 ]
 const open = (path: string) => renderRoutes(routes, { path, authState: signedInState(['admin']) })
@@ -27,7 +31,7 @@ const BLOCKS: Record<string, { id: string; name: string }[]> = { s1: [{ id: 'a1'
 
 beforeEach(() => {
   localStorage.clear()
-  for (const fn of [...Object.values(api), ...Object.values(reports)]) fn.mockReset()
+  for (const fn of [...Object.values(api), ...Object.values(reports), ...Object.values(requests)]) fn.mockReset()
   api.fetchAdminSites.mockResolvedValue([{ id: 's1', name: 'Güneş', companyId: 'c1' }, { id: 's2', name: 'Lale', companyId: 'c1' }])
   api.fetchOwnedCompanies.mockResolvedValue([])
   api.fetchSiteContracts.mockResolvedValue(new Map())
@@ -38,6 +42,9 @@ beforeEach(() => {
   )
   api.fetchBusinesses.mockResolvedValue(new Map())
   api.fetchOwnerContacts.mockResolvedValue(new Map())
+  const debt = (unitId: string, balanceKurus: number, late: number) => ({ unitId, balanceKurus, notDueKurus: balanceKurus - late, d1to30Kurus: late, d31to60Kurus: 0, d61to90Kurus: 0, over90Kurus: 0 })
+  reports.fetchDebts.mockResolvedValue([debt('u2', 30000, 10000), debt('u3', 99900, 99900)])
+  requests.fetchSiteRequests.mockResolvedValue([{ id: 'r1', blockName: 'A Blok', status: 'acik' }, { id: 'r2', blockName: 'A Blok', status: 'cozuldu' }, { id: 'r3', blockName: 'B Blok', status: 'acik' }])
   reports.fetchKpis.mockResolvedValue({ month: '2026-12-01', accruedKurus: 0, collectedKurus: 0, collectedForMonthKurus: 0, ratePct: null, receivableKurus: 0, overdueUnits: 3, overdueKurus: 150000, pendingNotices: 2, openRequests: 4 })
 })
 
@@ -77,6 +84,45 @@ describe('the page of one site', () => {
     open('/yonetim/siteler/other')
     expect(await screen.findByText(/Bu site bulunamadı/)).toBeInTheDocument()
     expect(localStorage.getItem('aen-admin-site')).toBeNull()
+  })
+})
+
+describe('the page of one block', () => {
+  const plain = (text: string | null) => (text ?? '').replace(/\u00a0/g, ' ')
+  it('opens from the Siteler card and from the page of the site', async () => {
+    const user = userEvent.setup()
+    open('/yonetim/siteler')
+    await user.click(within(await screen.findByRole('list', { name: 'Lale blokları' })).getByRole('link', { name: 'B Blok' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'B Blok' })).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Lale' })) // back to the site
+    await user.click(await screen.findByRole('link', { name: 'A Blok' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'A Blok' })).toBeInTheDocument()
+  })
+
+  it('counts only this block: debts, open requests and people', async () => {
+    open('/yonetim/siteler/s2/bloklar/a2')
+    const figures = await screen.findByRole('region', { name: 'Bloğun durumu' })
+    expect(await within(figures).findByRole('link', { name: /Gecikmiş borç/ })).toBeInTheDocument()
+    await within(figures).findByRole('link', { name: /Açık talep/ })
+    expect(plain(figures.textContent)).toContain('Daire11 malik · 1 kiracı')
+    expect(plain(figures.textContent)).toContain('Gecikmiş borç₺100,001 daire')
+    expect(plain(figures.textContent)).toContain('Toplam borç₺300,00')
+    expect(plain(figures.textContent)).toContain('Açık talep1')
+    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(1)
+    expect(plain(rows[0].textContent)).toContain('ali Malik')
+  })
+
+  it('every action link says the site and the block', async () => {
+    open('/yonetim/siteler/s2/bloklar/b2')
+    const links = within(await screen.findByRole('region', { name: 'Bu blok için işlemler' })).getAllByRole('link')
+    expect(links).toHaveLength(9)
+    for (const link of links) expect(link.getAttribute('href')).toContain('?site=s2&blok=b2')
+  })
+
+  it('a block of another site is not found', async () => {
+    open('/yonetim/siteler/s1/bloklar/b2')
+    expect(await screen.findByText(/Bu blok bulunamadı/)).toBeInTheDocument()
   })
 })
 

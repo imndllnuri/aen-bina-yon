@@ -1,6 +1,6 @@
 import { Phone } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { NativeSelect } from '@/components/NativeSelect'
 import { ErrorBlock, LoadingBlock } from '@/components/StateBlocks'
 import { Button } from '@/components/ui/button'
@@ -15,6 +15,7 @@ import { formatDate } from '@/lib/format'
 import type { AdminSite } from './api'
 import { AdminRequestDialog } from './components/AdminRequestDialog'
 import { SiteGate } from './components/SiteGate'
+import { useBlocks } from './queries'
 
 type Tab = 'open' | 'all' | 'done'
 type View = 'list' | 'board'
@@ -124,13 +125,17 @@ function RequestsContent({ site }: { site: AdminSite }) {
   const [tab, setTab] = useState<Tab>('open')
   const [view, setView] = useState<View>('list')
   const [category, setCategory] = useState('')
+  const [params] = useSearchParams()
+  const blocks = useBlocks(site.id)
+  const [blockId, setBlockId] = useState(params.get('blok') ?? '') // a link from a block's page says the block
+  const block = blocks.data?.find((b) => b.id === blockId)?.name
   const [query, setQuery] = useState('')
 
   const all = useMemo(() => requests.data ?? [], [requests.data])
   const searched = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase('tr')
-    return all.filter((row) => (category === '' || row.category === category) && (needle === '' || `${row.title} ${row.unitLabel} ${row.requesterName ?? ''}`.toLocaleLowerCase('tr').includes(needle)))
-  }, [all, category, query])
+    return all.filter((row) => (block === undefined || row.blockName === block) && (category === '' || row.category === category) && (needle === '' || `${row.title} ${row.unitLabel} ${row.requesterName ?? ''}`.toLocaleLowerCase('tr').includes(needle)))
+  }, [all, block, category, query])
   const openCount = searched.filter((row) => isOpenStatus(row.status)).length
   const shown = sortFor(
     tab,
@@ -156,6 +161,19 @@ function RequestsContent({ site }: { site: AdminSite }) {
             {CATEGORIES.map((c) => (
               <option key={c.code} value={c.code}>
                 {c.label}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+        <div className="space-y-1.5">
+          <label htmlFor="req-block" className="block text-sm font-medium">
+            Blok
+          </label>
+          <NativeSelect id="req-block" value={block === undefined ? '' : blockId} onChange={(event) => setBlockId(event.target.value)} className="sm:w-36">
+            <option value="">Tümü</option>
+            {(blocks.data ?? []).map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
               </option>
             ))}
           </NativeSelect>

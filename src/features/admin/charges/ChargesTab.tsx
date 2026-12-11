@@ -1,5 +1,6 @@
 import { Ellipsis } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { NativeSelect } from '@/components/NativeSelect'
 import { Badge } from '@/components/ui/badge'
@@ -52,7 +53,9 @@ export function ChargesTab({ siteId, blocks, units, types, siteOfBlock }: Charge
   const today = todayIstanbul()
   const [period, setPeriod] = useState(currentMonthIstanbul())
   const [typeId, setTypeId] = useState('')
-  const [blockId, setBlockId] = useState('')
+  // A link from a block's page says the block (never with all sites: that search has no block filter).
+  const [params] = useSearchParams()
+  const [blockId, setBlockId] = useState(siteId !== null && blocks.some((b) => b.id === params.get('blok')) ? (params.get('blok') ?? '') : '')
   const [status, setStatus] = useState<StatusFilter>('all')
   const [query, setQuery] = useState('')
   const [person, setPerson] = useState('')

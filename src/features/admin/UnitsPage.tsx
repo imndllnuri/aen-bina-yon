@@ -1,6 +1,6 @@
 import { Archive, Building2, Layers, Pencil, Plus, Store, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -21,6 +21,7 @@ import { SiteGate } from './components/SiteGate'
 import { UnitDialog } from './components/UnitDialog'
 import { currentResidents } from './lib/resident-search'
 import { isBusinessUnit, unitTypeLabel as typeLabel } from './lib/schemas'
+import { blockPath } from './lib/sites'
 import { isFiltering, NO_FILTERS, unitMatches, type StatusFilter, type TypeFilter, type UnitFilters } from './lib/units'
 import { useBlocks, useBusinesses, useOwnerContacts, useRefreshSite, useUnits } from './queries'
 
@@ -192,7 +193,9 @@ function UnitsContent({ site, manySites }: { site: AdminSite; manySites: boolean
               <h2 id={`block-${block.id}`} className="font-display text-lg font-semibold">
                 {manySites && <span className="font-normal text-muted-foreground">{site.name} ›</span>}
                 {manySites && ' '}
-                {block.name}{' '}
+                <Link to={blockPath(site.id, block.id)} title="Bloğun sayfasını aç" className="underline-offset-4 hover:underline">
+                  {block.name}
+                </Link>{' '}
                 <span className="text-sm font-normal text-muted-foreground">
                   · {filtering ? `${blockUnits.length} of ${allInBlock.length}` : allInBlock.length} daire
                 </span>

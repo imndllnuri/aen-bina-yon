@@ -22,6 +22,7 @@ const ContactMessagesPage = lazyPage(() => import('@/features/admin/ContactMessa
 const QuoteRequestsPage = lazyPage(() => import('@/features/admin/QuoteRequestsPage').then((m) => m.QuoteRequestsPage))
 const ReportsPage = lazyPage(() => import('@/features/admin/ReportsPage').then((m) => m.ReportsPage))
 const SettingsPage = lazyPage(() => import('@/features/admin/SettingsPage').then((m) => m.SettingsPage))
+const BlockDetailPage = lazyPage(() => import('@/features/admin/BlockDetailPage').then((m) => m.BlockDetailPage))
 const SiteDetailPage = lazyPage(() => import('@/features/admin/SiteDetailPage').then((m) => m.SiteDetailPage))
 const SitesPage = lazyPage(() => import('@/features/admin/SitesPage').then((m) => m.SitesPage))
 const BorclandirmaPage = lazyPage(() => import('@/features/admin/BorclandirmaPage').then((m) => m.BorclandirmaPage))
@@ -120,6 +121,7 @@ export const routes: RouteObject[] = [
       { index: true, element: page(<AdminDashboardPage />) },
       { path: 'siteler', element: page(<SitesPage />) },
       { path: 'siteler/:siteId', element: page(<SiteDetailPage />) },
+      { path: 'siteler/:siteId/bloklar/:blockId', element: page(<BlockDetailPage />) },
       { path: 'daireler', element: page(<UnitsPage />) },
       { path: 'sakinler', element: page(<ResidentsPage />) },
       { path: 'yoneticiler', element: page(<AdminsPage />) },

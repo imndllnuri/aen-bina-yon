@@ -31,12 +31,12 @@ const METHODS: { value: ManualMethod; label: string }[] = [
   { value: 'havale', label: 'Havale / EFT' },
 ]
 
-export function ManualPaymentDialog({ open, onOpenChange, site, sites }: { open: boolean; onOpenChange: (open: boolean) => void; site: AdminSite; sites: AdminSite[] }) {
+export function ManualPaymentDialog({ open, onOpenChange, site, sites, initialBlockId = null }: { open: boolean; onOpenChange: (open: boolean) => void; site: AdminSite; sites: AdminSite[]; /** The block that is chosen at the start */ initialBlockId?: string | null }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92svh] overflow-y-auto sm:max-w-2xl">
         {/* The form only exists while the dialog is open, so it starts empty every time. */}
-        {open && <ManualPaymentForm site={site} sites={sites} onClose={() => onOpenChange(false)} />}
+        {open && <ManualPaymentForm site={site} sites={sites} initialBlockId={initialBlockId} onClose={() => onOpenChange(false)} />}
       </DialogContent>
     </Dialog>
   )
@@ -111,11 +111,11 @@ function PayerSearch({ siteIds, onPick }: { siteIds: string[]; onPick: (person: 
   )
 }
 
-function ManualPaymentForm({ site, sites, onClose }: { site: AdminSite; sites: AdminSite[]; onClose: () => void }) {
+function ManualPaymentForm({ site, sites, initialBlockId, onClose }: { site: AdminSite; sites: AdminSite[]; initialBlockId: string | null; onClose: () => void }) {
   const today = todayIstanbul()
   const schema = useMemo(() => manualPaymentSchema(today), [today])
   const [siteId, setSiteId] = useState(site.id)
-  const [chosenBlock, setChosenBlock] = useState('')
+  const [chosenBlock, setChosenBlock] = useState(initialBlockId ?? '')
   const [picked, setPicked] = useState<(ResidentHit & { blockId: string }) | null>(null)
   const siteIds = useMemo(() => sites.map((s) => s.id), [sites])
   const blocks = useBlocks(siteId)

@@ -158,6 +158,26 @@ describe('Borçlar (the charge lines)', () => {
     })
   })
 
+  it('a link from a block: the list shows that block only', async () => {
+    renderRoutes(routes, { path: '/yonetim/borclandirma?site=s1&blok=b2', authState: signedInState(['admin']) })
+    await waitFor(() => expect(api.fetchCharges).toHaveBeenCalledWith('s1', { period: '2026-11-01', typeId: null, blockId: 'b2' }))
+    expect(screen.getByLabelText('Blok')).toHaveValue('b2')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('"Bu bloğa borç yaz": the window is open with the block chosen, nothing is written, and the next time it starts with the whole site', async () => {
+    const user = userEvent.setup()
+    const { router } = renderRoutes(routes, { path: '/yonetim/borclandirma?site=s1&blok=b2&toplu=1', authState: signedInState(['admin']) })
+    let dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByDisplayValue(/^B Blok/)).toBeInTheDocument()
+    expect(api.createChargeBatch).not.toHaveBeenCalled()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(router.state.location.search).not.toContain('toplu'))
+    await user.click(screen.getByRole('button', { name: /Toplu borçlandır/ }))
+    dialog = await screen.findByRole('dialog')
+    expect(within(dialog).queryByDisplayValue(/^B Blok/)).not.toBeInTheDocument()
+  })
+
   describe('"Tüm siteler"', () => {
     const lives = (fullName: string) => ({ id: fullName, relation: 'tenant' as const, startDate: '2020-01-01', endDate: null, profileId: fullName, fullName, email: null })
     beforeEach(() => {

@@ -87,3 +87,10 @@ export function matchingUnitIds(text: string, units: UnitRow[], blockName: Map<s
     })
     .map((unit) => unit.id)
 }
+
+/** How many flats and how many DIFFERENT people: an owner of two flats counts once. */
+export function countPeople(units: UnitRow[], today: string) {
+  const people = units.flatMap((u) => currentResidents(u, today))
+  const of = (relation: 'owner' | 'tenant') => new Set(people.filter((r) => r.relation === relation).map((r) => r.profileId)).size
+  return { flats: units.length, owners: of('owner'), tenants: of('tenant') }
+}

@@ -288,11 +288,14 @@ function ReportsContent({ site }: { site: AdminSite }) {
   const blocks = useBlocks(site.id)
   const units = useUnits(site.id)
   // The chosen blocks / flats stay the same when another report is opened.
-  const [choice, setChoice] = useState<UnitChoiceState>(WHOLE_SITE)
+  // A link from a block's page says the block.
+  const [choice, setChoice] = useState<UnitChoiceState>(() => (params.get('blok') ? { blockIds: [params.get('blok') ?? ''], unitIds: [] } : WHOLE_SITE))
   const scope: Scope = useMemo(() => {
     const ids = chosenUnitIds(choice, units.data ?? [])
     return { units: ids, text: ids ? choiceText(choice, blocks.data ?? [], units.data ?? []) : '' }
   }, [choice, blocks.data, units.data])
+  // A chosen block is turned into its flats: without the flats the report would be empty for a moment, so it waits.
+  const waiting = choice !== WHOLE_SITE && !units.data
   const asked = params.get('r')
   const current: ReportId = REPORTS.some((r) => r.id === asked) ? (asked as ReportId) : 'borclar'
   const hint = REPORTS.find((r) => r.id === current)?.hint
@@ -315,12 +318,13 @@ function ReportsContent({ site }: { site: AdminSite }) {
           Showing <span className="font-medium">{scope.units.length}</span> unit{scope.units.length === 1 ? '' : 's'}: {scope.text}
         </p>
       )}
+      {waiting && (units.isError ? <ErrorBlock text="Daireler şu anda yüklenemedi. Lütfen tekrar deneyin." onRetry={() => void units.refetch()} /> : <LoadingBlock />)}
       {/* key: another report starts with its own filters */}
-      {current === 'borclar' && <DebtsReport key="borclar" site={site} scope={scope} />}
-      {current === 'tahsilat' && <CollectionsReport key="tahsilat" site={site} scope={scope} />}
-      {current === 'aylik' && <MonthlyReport key="aylik" site={site} scope={scope} />}
-      {current === 'sakinler' && <ResidentsReport key="sakinler" site={site} scope={scope} />}
-      {current === 'hazirun' && <AttendanceReport key="hazirun" site={site} scope={scope} />}
+      {!waiting && current === 'borclar' && <DebtsReport key="borclar" site={site} scope={scope} />}
+      {!waiting && current === 'tahsilat' && <CollectionsReport key="tahsilat" site={site} scope={scope} />}
+      {!waiting && current === 'aylik' && <MonthlyReport key="aylik" site={site} scope={scope} />}
+      {!waiting && current === 'sakinler' && <ResidentsReport key="sakinler" site={site} scope={scope} />}
+      {!waiting && current === 'hazirun' && <AttendanceReport key="hazirun" site={site} scope={scope} />}
     </div>
   )
 }
@@ -329,7 +333,8 @@ function ReportsContent({ site }: { site: AdminSite }) {
 export function ReportsPage() {
   return (
     <SiteGate title="Raporlar" description="Borç listesi, tahsilat, aylık tahakkuk–tahsilat, sakin listesi ve hazirun cetveli. Rakamları veritabanı hesaplar.">
-      {(site) => <ReportsContent site={site} />}
+      {/* key: another site has other blocks and flats to choose from */}
+      {(site) => <ReportsContent key={site.id} site={site} />}
     </SiteGate>
   )
 }

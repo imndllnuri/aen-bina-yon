@@ -52,11 +52,13 @@ function CheckList({ id, label, options, value, onChange, disabled, error }: { i
   )
 }
 
-/** A new announcement can start with some fields filled in (the dashboard's "Hatırlatma Gönder" does). */
+/** A new announcement can start with some fields filled in (the dashboard's "Hatırlatma Gönder" and the page of a block do). */
 export interface AnnouncementPreset {
-  title: string
-  body: string
-  audience: 'debtors'
+  title?: string
+  body?: string
+  audience?: 'debtors'
+  /** Only for this block of this site */
+  block?: { siteId: string; id: string }
 }
 
 function Form({ site, announcement, initialTarget, preset, onClose }: { site: AdminSite; announcement: AdminAnnouncement | null; initialTarget: Target | null; preset: AnnouncementPreset | null; onClose: () => void }) {
@@ -66,6 +68,8 @@ function Form({ site, announcement, initialTarget, preset, onClose }: { site: Ad
   const refresh = useRefreshAnnouncements()
   const [error, setError] = useState<string | null>(null)
   const published = announcement?.status === 'published'
+  // another site may have been chosen since: its announcement starts with the whole site
+  const presetBlock = preset?.block?.siteId === site.id ? preset.block.id : null
 
   const {
     register,
@@ -80,9 +84,9 @@ function Form({ site, announcement, initialTarget, preset, onClose }: { site: Ad
       body: announcement?.body ?? preset?.body ?? '',
       type: announcement?.type ?? 'genel',
       pinned: announcement?.pinned ?? false,
-      scope: initialTarget?.scope ?? 'site',
+      scope: initialTarget?.scope ?? (presetBlock ? 'blocks' : 'site'),
       audience: initialTarget?.audience ?? preset?.audience ?? 'all',
-      blockIds: initialTarget?.block_ids ?? [],
+      blockIds: initialTarget?.block_ids ?? (presetBlock ? [presetBlock] : []),
       unitIds: initialTarget?.unit_ids ?? [],
       profileIds: initialTarget?.profile_ids ?? [],
       publishAt: isoToIstanbulLocal(announcement?.publishAt),

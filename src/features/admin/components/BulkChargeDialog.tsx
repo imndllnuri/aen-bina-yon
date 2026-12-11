@@ -50,6 +50,8 @@ interface BulkChargeDialogProps {
   units: UnitRow[]
   types: ChargeTypeRow[]
   onCreated: () => Promise<void>
+  /** The block that is chosen at the start (null: the whole site) */
+  initialBlockId?: string | null
 }
 
 const STEPS: { id: Step; label: string }[] = [
@@ -76,9 +78,9 @@ export function BulkChargeDialog(props: BulkChargeDialogProps) {
   )
 }
 
-function BulkChargeWizard({ onOpenChange, site, blocks, units, types, onCreated }: BulkChargeDialogProps) {
+function BulkChargeWizard({ onOpenChange, site, blocks, units, types, onCreated, initialBlockId }: BulkChargeDialogProps) {
   const [step, setStep] = useState<Step>('target')
-  const [target, setTarget] = useState<ChargeTarget>({ scope: 'site' })
+  const [target, setTarget] = useState<ChargeTarget>(initialBlockId ? { scope: 'block', block_id: initialBlockId } : { scope: 'site' })
   const [preview, setPreview] = useState<{ lines: PreviewLine[]; values: BulkChargeValues } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [outdated, setOutdated] = useState(false)

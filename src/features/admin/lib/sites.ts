@@ -75,8 +75,11 @@ export function toContractInput(v: SiteFormValues): SiteContractInput | null {
 /** The address of a site's own page. */
 export const sitePath = (siteId: string) => `/yonetim/siteler/${siteId}`
 
+/** The address of a block's own page. */
+export const blockPath = (siteId: string, blockId: string) => `${sitePath(siteId)}/bloklar/${blockId}`
+
 /** A link to an admin page (for example "daireler") that opens it for THIS site, and for one block of it if given. */
-export function siteLink(page: string, siteId: string, blockId?: string): string {
-  const params = new URLSearchParams({ site: siteId, ...(blockId ? { blok: blockId } : {}) })
+export function siteLink(page: string, siteId: string, blockId?: string, more: Record<string, string> = {}): string {
+  const params = new URLSearchParams({ site: siteId, ...(blockId ? { blok: blockId } : {}), ...more })
   return `/yonetim${page === '' ? '' : `/${page}`}?${params}`
 }
