@@ -155,6 +155,16 @@ export async function fetchBlocks(siteId: string): Promise<BlockRow[]> {
   return data.sort((a, b) => compareDoorNo(a.name, b.name))
 }
 
+/** The blocks of every site this person may see, by site (the Siteler page shows which block belongs where). */
+export async function fetchBlocksBySite(): Promise<Map<string, BlockRow[]>> {
+  const { data, error } = await client().from('blocks').select('id, name, site_id')
+  if (error) throw error
+  const bySite = new Map<string, BlockRow[]>()
+  for (const { id, name, site_id } of data) bySite.set(site_id, [...(bySite.get(site_id) ?? []), { id, name }])
+  for (const blocks of bySite.values()) blocks.sort((a, b) => compareDoorNo(a.name, b.name))
+  return bySite
+}
+
 export async function createBlock(siteId: string, name: string): Promise<void> {
   const { error } = await client().from('blocks').insert({ site_id: siteId, name })
   if (error) throw error

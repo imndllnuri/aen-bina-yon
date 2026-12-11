@@ -2,40 +2,14 @@ import { Pencil, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { ErrorBlock, LoadingBlock } from '@/components/StateBlocks'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { formatDate, todayIstanbul } from '@/lib/format'
-import { formatKurus, toKurus } from '@/lib/money'
-import type { AdminSite, SiteContract } from './api'
+import { todayIstanbul } from '@/lib/format'
+import type { AdminSite } from './api'
+import { ContractLine } from './components/ContractLine'
 import { NoSite } from './components/NoSite'
 import { SiteDialog } from './components/SiteDialog'
-import { contractStatus, formatSiteAddress } from './lib/sites'
-import { useOwnedCompanies, useRefreshSites, useSelectedSite, useSiteContracts } from './queries'
-
-/** The contract line of a site card: a coloured badge, the dates and the fee. */
-function ContractLine({ contract, today }: { contract: SiteContract | undefined; today: string }) {
-  const status = contractStatus(contract, today)
-  if (status.kind === 'none') return <p className="text-xs text-muted-foreground">No management contract saved.</p>
-  const badge = {
-    upcoming: <Badge variant="outline">Starts {formatDate(contract!.startDate)}</Badge>,
-    active: <Badge variant="secondary">Contract active</Badge>,
-    ending: (
-      <Badge variant="outline" className="border-amber-500/60 text-amber-700 dark:text-amber-400">
-        Ends in {status.kind === 'ending' ? status.daysLeft : 0} day{status.kind === 'ending' && status.daysLeft === 1 ? '' : 's'}
-      </Badge>
-    ),
-    expired: <Badge variant="destructive">Contract expired</Badge>,
-  }[status.kind]
-  return (
-    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-      {badge}
-      <span>
-        {formatDate(contract!.startDate)} – {formatDate(contract!.endDate)}
-      </span>
-      {contract!.monthlyFee !== null && <span>· {formatKurus(toKurus(contract!.monthlyFee))} / month</span>}
-    </div>
-  )
-}
+import { formatSiteAddress, siteLink, sitePath } from './lib/sites'
+import { useBlocksBySite, useOwnedCompanies, useRefreshSites, useSelectedSite, useSiteContracts } from './queries'
 
 /**
  * Siteler: the apartment buildings and estates this person administers. A company owner adds new ones.
@@ -46,6 +20,7 @@ export function SitesPage() {
   const owned = useOwnedCompanies()
   const refresh = useRefreshSites()
   const contracts = useSiteContracts()
+  const blocks = useBlocksBySite()
   const today = todayIstanbul()
   const [editing, setEditing] = useState<AdminSite | 'new' | null>(null)
   const companies = owned.data ?? []
@@ -61,7 +36,7 @@ export function SitesPage() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold sm:text-3xl">Siteler</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Yönettiğiniz apartman ve konut siteleri. Yeni siteyi yalnızca şirket yöneticisi ekler.</p>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Yönettiğiniz apartman ve konut siteleri. Bir siteye basınca blokları, sakinleri ve yapabileceğiniz işlemler açılır. Yeni siteyi yalnızca şirket yöneticisi ekler.</p>
         </div>
         {companies.length > 0 && sites.length > 0 && (
           <Button onClick={() => setEditing('new')}>
@@ -78,10 +53,13 @@ export function SitesPage() {
         <>
           <ul className="grid gap-2 sm:grid-cols-2" aria-label="Siteler">
             {sites.map((s) => (
-              <li key={s.id} className="space-y-1 rounded-lg border bg-card p-3">
+              <li key={s.id} className="relative space-y-1 rounded-lg border bg-card p-3 transition-colors focus-within:border-primary hover:border-primary">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-medium break-words">{s.name}</p>
+                    {/* the link covers the whole card; the button and the blocks lie above it */}
+                    <Link to={sitePath(s.id)} className="text-lg font-semibold break-words underline-offset-4 outline-none after:absolute after:inset-0 hover:underline">
+                      {s.name}
+                    </Link>
                     <p className="text-sm break-words text-muted-foreground">{formatSiteAddress(s) || '—'}</p>
                     {s.address && <p className="text-sm break-words text-muted-foreground">{s.address}</p>}
                     {(s.floorCount || s.yearBuilt) && (
@@ -90,11 +68,22 @@ export function SitesPage() {
                       </p>
                     )}
                   </div>
-                  <Button variant="ghost" size="sm" onClick={() => setEditing(s)} aria-label={`${s.name} düzenle`}>
+                  <Button variant="ghost" size="sm" className="relative" onClick={() => setEditing(s)} aria-label={`${s.name} düzenle`}>
                     <Pencil aria-hidden="true" /> Düzenle
                   </Button>
                 </div>
                 {contracts.data && <ContractLine contract={contracts.data.get(s.id)} today={today} />}
+                {(blocks.data?.get(s.id)?.length ?? 0) > 0 && (
+                  <ul className="flex flex-wrap gap-1 pt-1" aria-label={`${s.name} blokları`}>
+                    {blocks.data?.get(s.id)?.map((b) => (
+                      <li key={b.id}>
+                        <Link to={siteLink('daireler', s.id, b.id)} className="relative inline-block rounded-md border px-2 py-0.5 text-xs hover:border-primary hover:text-primary">
+                          {b.name}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {sites.length > 1 && s.id === current?.id && <p className="text-xs text-muted-foreground">Diğer sayfalarda şu an bu site açık.</p>}
               </li>
             ))}

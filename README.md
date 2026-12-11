@@ -125,6 +125,10 @@ and `/#/yonetim/sakinler` (residents, invites, status, moved out, deactivate).
   longer live there. "Taşındı" with today's date therefore takes effect immediately.
 - **Deactivated people** keep their history but see nothing. Open tabs notice this when the person
   comes back to the tab (the account is re-checked on focus).
+- **Which site am I in?** `/#/yonetim/siteler` lists the blocks of each site; a click opens the site's own page
+  (`SiteDetailPage`: figures, blocks with owners and tenants, a link to every page). Links made with `siteLink()` carry
+  `?site=<id>` (and `&blok=<id>`), so they open the right site in a new tab too. Pages with a site picker show the site name.
+  Daireler also has "Tüm siteler" (`?site=all`): only a search bar; it finds flats in every site by person, site, block and door.
 - **Sakinler is a search, not a list.** Nothing is listed until the admin writes a name / e-mail / phone or
   chooses a block or a flat number; it looks in every site of the admin or in one, and shows 50 records at a time.
   The database does the search (`searchResidents`, `lib/resident-search.ts`; "yildiz" finds "Yıldız"), so the total

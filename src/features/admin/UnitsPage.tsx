@@ -1,5 +1,6 @@
 import { Archive, Building2, Layers, Pencil, Plus, Store, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -10,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { todayIstanbul } from '@/lib/format'
 import { archiveUnit, deleteBlock, type AdminSite, type BlockRow, type UnitRow } from './api'
+import { AllUnitsSearch } from './components/AllUnitsSearch'
 import { BlockDialog } from './components/BlockDialog'
 import { SendReminderButton } from '@/features/reminders/SendReminderButton'
 import { BusinessDialog, type BusinessTarget } from './components/BusinessDialog'
@@ -17,24 +19,19 @@ import { BulkUnitsDialog } from './components/BulkUnitsDialog'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { SiteGate } from './components/SiteGate'
 import { UnitDialog } from './components/UnitDialog'
-import { isCurrentResidency } from './lib/residents'
-import { isBusinessUnit, UNIT_TYPES } from './lib/schemas'
+import { currentResidents } from './lib/resident-search'
+import { isBusinessUnit, unitTypeLabel as typeLabel } from './lib/schemas'
 import { isFiltering, NO_FILTERS, unitMatches, type StatusFilter, type TypeFilter, type UnitFilters } from './lib/units'
 import { useBlocks, useBusinesses, useOwnerContacts, useRefreshSite, useUnits } from './queries'
 
 const number = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 4 })
-const typeLabel = (value: string) => UNIT_TYPES.find((type) => type.value === value)?.label ?? value
-
-/** Residents who live in the unit today (the residency started and has not ended). */
-function currentResidents(unit: UnitRow, today: string) {
-  return unit.residencies.filter((r) => isCurrentResidency(r, today))
-}
 
 type ConfirmState =
   | { kind: 'archive'; unit: UnitRow }
   | { kind: 'deleteBlock'; block: BlockRow }
 
-function UnitsContent({ site }: { site: AdminSite }) {
+function UnitsContent({ site, manySites }: { site: AdminSite; manySites: boolean }) {
+  const [params] = useSearchParams()
   const blocks = useBlocks(site.id)
   const units = useUnits(site.id)
   const businesses = useBusinesses(site.id)
@@ -48,7 +45,7 @@ function UnitsContent({ site }: { site: AdminSite }) {
   const [confirm, setConfirm] = useState<ConfirmState | null>(null)
   const [businessTarget, setBusinessTarget] = useState<BusinessTarget | null>(null)
   // Tabs (all blocks, or one block), search and filters: built for sites with 50+ units.
-  const [tab, setTab] = useState<string>('all')
+  const [tab, setTab] = useState<string>(params.get('blok') ?? 'all')
   const [filters, setFilters] = useState<UnitFilters>(NO_FILTERS)
 
   if (blocks.isPending || units.isPending || businesses.isPending) {
@@ -163,8 +160,13 @@ function UnitsContent({ site }: { site: AdminSite }) {
               </Button>
             )}
           </div>
+          {manySites && (
+            <p className="text-sm font-medium">
+              {site.name}: {blocks.data.length} blok
+            </p>
+          )}
           <Tabs value={activeTab} onValueChange={setTab}>
-            <TabsList className="h-auto flex-wrap justify-start" aria-label="Blocks">
+            <TabsList className="flex-wrap justify-start group-data-horizontal/tabs:h-auto" aria-label="Blocks">
               <TabsTrigger value="all">All ({shownUnits.length})</TabsTrigger>
               {blocks.data.map((b) => (
                 <TabsTrigger key={b.id} value={b.id}>
@@ -188,6 +190,8 @@ function UnitsContent({ site }: { site: AdminSite }) {
           <section key={block.id} aria-labelledby={`block-${block.id}`} className="overflow-hidden rounded-xl border bg-card">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
               <h2 id={`block-${block.id}`} className="font-display text-lg font-semibold">
+                {manySites && <span className="font-normal text-muted-foreground">{site.name} ›</span>}
+                {manySites && ' '}
                 {block.name}{' '}
                 <span className="text-sm font-normal text-muted-foreground">
                   · {filtering ? `${blockUnits.length} of ${allInBlock.length}` : allInBlock.length} daire
@@ -376,8 +380,8 @@ function UnitsContent({ site }: { site: AdminSite }) {
 
 export function UnitsPage() {
   return (
-    <SiteGate title="Daireler" description="Site, bloklar ve daireler. Daireleri tek tek ya da toplu olarak ekleyin.">
-      {(site) => <UnitsContent site={site} />}
+    <SiteGate title="Daireler" description="Site, bloklar ve daireler. Daireleri tek tek ya da toplu olarak ekleyin." allSites={(sites) => <AllUnitsSearch sites={sites} />}>
+      {(site, sites) => <UnitsContent site={site} manySites={sites.length > 1} />}
     </SiteGate>
   )
 }

@@ -299,8 +299,8 @@ function ReportsContent({ site }: { site: AdminSite }) {
 
   return (
     <div className="space-y-5">
-      <Tabs value={current} onValueChange={(value) => setParams({ r: value }, { replace: true })} className="print:hidden">
-        <TabsList className="h-auto flex-wrap justify-start">
+      <Tabs value={current} onValueChange={(value) => setParams({ r: value }, { replace: true, preventScrollReset: true })} className="print:hidden">
+        <TabsList className="flex-wrap justify-start group-data-horizontal/tabs:h-auto">
           {REPORTS.map((r) => (
             <TabsTrigger key={r.id} value={r.id}>
               {r.label}

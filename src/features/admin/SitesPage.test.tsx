@@ -10,7 +10,7 @@ const NeedsSite = () => <SiteGate title="Genel Bakış">{() => <p>page content</
 
 const api = vi.hoisted(() => ({
   fetchAdminSites: vi.fn(), fetchOwnedCompanies: vi.fn(), createSite: vi.fn(), updateSite: vi.fn(),
-  fetchSiteContracts: vi.fn(), saveSiteContract: vi.fn(), deleteSiteContract: vi.fn(),
+  fetchBlocksBySite: vi.fn(), fetchSiteContracts: vi.fn(), saveSiteContract: vi.fn(), deleteSiteContract: vi.fn(),
 }))
 vi.mock('./api', async (importOriginal) => ({ ...(await importOriginal<typeof import('./api')>()), ...api }))
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
@@ -50,6 +50,7 @@ beforeEach(() => {
   api.createSite.mockResolvedValue('s-new')
   api.updateSite.mockResolvedValue(undefined)
   api.fetchSiteContracts.mockResolvedValue(new Map())
+  api.fetchBlocksBySite.mockResolvedValue(new Map())
   api.saveSiteContract.mockResolvedValue(undefined)
   api.deleteSiteContract.mockResolvedValue(undefined)
   for (const fn of Object.values(staffApi)) fn.mockReset()

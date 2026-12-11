@@ -71,3 +71,12 @@ export function toContractInput(v: SiteFormValues): SiteContractInput | null {
   if (v.contractStart === '' && v.contractEnd === '' && v.contractFee.trim() === '' && v.contractNotes.trim() === '') return null
   return { start_date: v.contractStart, end_date: v.contractEnd, monthly_fee: parseDecimal(v.contractFee), notes: blank(v.contractNotes) }
 }
+
+/** The address of a site's own page. */
+export const sitePath = (siteId: string) => `/yonetim/siteler/${siteId}`
+
+/** A link to an admin page (for example "daireler") that opens it for THIS site, and for one block of it if given. */
+export function siteLink(page: string, siteId: string, blockId?: string): string {
+  const params = new URLSearchParams({ site: siteId, ...(blockId ? { blok: blockId } : {}) })
+  return `/yonetim${page === '' ? '' : `/${page}`}?${params}`
+}

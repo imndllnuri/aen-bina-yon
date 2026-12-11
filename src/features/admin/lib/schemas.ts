@@ -14,6 +14,7 @@ export const UNIT_TYPES = [
   { value: 'otopark', label: 'Otopark' },
   { value: 'diger', label: 'Diğer' },
 ] as const
+export const unitTypeLabel = (value: string) => UNIT_TYPES.find((type) => type.value === value)?.label ?? value
 
 export const UNIT_STATUSES = [
   { value: 'occupied', label: 'Dolu' },

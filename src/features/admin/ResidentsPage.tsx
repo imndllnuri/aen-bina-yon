@@ -1,5 +1,6 @@
 import { BadgeCheck, Ellipsis, Pencil, UserPlus } from 'lucide-react'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { FormField } from '@/components/FormField'
 import { NativeSelect } from '@/components/NativeSelect'
@@ -88,8 +89,11 @@ function ResidentsContent({ site, sites }: { site: AdminSite; sites: AdminSite[]
   const [text, setText] = useState('')
   const [doorNo, setDoorNo] = useState('')
   // '' = all my sites. With one site there is nothing to choose.
-  const [chosenSite, setChosenSite] = useState('')
-  const [blockId, setBlockId] = useState('')
+  // A link from a site's page can say the site and the block.
+  const [params] = useSearchParams()
+  const linkedSite = sites.some((s) => s.id === params.get('site')) ? (params.get('site') ?? '') : ''
+  const [chosenSite, setChosenSite] = useState(linkedSite)
+  const [blockId, setBlockId] = useState(linkedSite === '' ? '' : (params.get('blok') ?? ''))
   const [limit, setLimit] = useState(PAGE_SIZE)
   const siteId = sites.length === 1 ? site.id : chosenSite
 

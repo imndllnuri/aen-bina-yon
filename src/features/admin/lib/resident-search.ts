@@ -62,9 +62,10 @@ export const currentResidents = (unit: Pick<UnitRow, 'residencies'>, today: stri
 /**
  * The flats of one site that fit the text: by the name or e-mail of a person who lives there today, or by the flat itself
  * ("N Blok 41"). Every word must fit. A number is the exact door number, and one letter is the letter of a block.
+ * `blockName` may start with the site ("Lale C Blok"), and `others` adds names that also belong to a flat (its store, its absent owner).
  * Null: nothing to search yet.
  */
-export function matchingUnitIds(text: string, units: UnitRow[], blockName: Map<string, string>, today: string): string[] | null {
+export function matchingUnitIds(text: string, units: UnitRow[], blockName: Map<string, string>, today: string, others?: (unitId: string) => string[]): string[] | null {
   const words = text.split(/[\s·,]+/).filter(Boolean)
   if (words.join('').length < 2 && !/^\d$/.test(words.join(''))) return null
   const tests = words.map((word) => ({ word, exact: new RegExp(`^${textPattern(word)}$`, 'i'), part: new RegExp(textPattern(word), 'i') }))
@@ -74,7 +75,7 @@ export function matchingUnitIds(text: string, units: UnitRow[], blockName: Map<s
       const people = currentResidents(unit, today).map((r) => `${r.fullName ?? ''} ${r.email ?? ''}`)
       return (
         // every word fits the flat or ONE person of it: "Ayşe Kaya" is not "Ayşe Demir" and "Ali Kaya" of the same flat
-        [...people, ''].some((person) =>
+        [...people, ...(others?.(unit.id) ?? []), ''].some((person) =>
           tests.every(({ word, exact, part }) => {
             if (exact.test(unit.doorNo)) return true
             if (/^\d+$/.test(word)) return false

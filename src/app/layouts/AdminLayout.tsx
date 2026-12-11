@@ -21,7 +21,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import { useState } from 'react'
-import { Link, Outlet } from 'react-router'
+import { Link, Outlet, ScrollRestoration } from 'react-router'
 import { BrandLogo } from '@/components/BrandLogo'
 import { NotificationBell } from '@/features/notifications/components/NotificationBell'
 import { SidebarNav, type NavGroup } from '@/components/nav/SidebarNav'
@@ -133,6 +133,8 @@ export function AdminLayout() {
 
         <main className="flex-1">
           <Outlet />
+          {/* a new page starts at its top; "back" returns to where you were */}
+          <ScrollRestoration />
         </main>
       </div>
     </div>
