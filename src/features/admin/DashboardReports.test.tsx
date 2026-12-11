@@ -116,6 +116,37 @@ describe('Genel Bakış (dashboard)', () => {
     expect(text).toContain('Bekleyen havale3')
     expect(text).toContain('Açık talep2')
   })
+  describe('"Tüm siteler"', () => {
+    const openAll = () => renderRoutes([{ path: '/yonetim', element: <AdminDashboardPage /> }], { path: '/yonetim?site=all', authState: signedInState(['admin']) })
+    beforeEach(() => {
+      api.fetchAdminSites.mockResolvedValue([{ id: 's1', name: 'Güneş', companyId: 'c1' }, { id: 's2', name: 'Lale', companyId: 'c1' }])
+      reports.fetchKpis.mockImplementation(async (id: string) => (id === 's1' ? kpis : { ...kpis, accruedKurus: 75800, collectedForMonthKurus: 48500, ratePct: 64, overdueUnits: 4, overdueKurus: 100, pendingNotices: 0 }))
+      reports.fetchDebts.mockImplementation(async (id: string) => [debt(id === 's1' ? {} : { unitId: 'u2', unitLabel: 'C Blok · 5', balanceKurus: 99900 })])
+    })
+
+    it('adds the sites up, works the percentage out again, and shows one line per site', async () => {
+      openAll()
+      const text = plain((await screen.findByLabelText('Özet rakamlar')).textContent)
+      expect(text).toContain('Bu ay tahakkuk₺1.000,00')
+      expect(text).toContain('%50,0₺500,00 / ₺1.000,00') // not the average of 6,2 and 64
+      expect(text).toContain('Gecikmiş daire5₺104,00')
+      expect(screen.getByRole('link', { name: 'Lale' })).toHaveAttribute('href', expect.stringContaining('/yonetim/siteler/s2'))
+      const biggest = within(screen.getByRole('list', { name: 'En çok borcu olan daireler' })).getAllByRole('listitem')
+      expect(plain(biggest[0].textContent)).toContain('C Blok · 5') // the biggest of all sites first
+      expect(biggest[0]).toHaveTextContent('Lale')
+    })
+
+    it('shows no sum at all when one site cannot be read', async () => {
+      reports.fetchKpis.mockImplementation(async (id: string) => {
+        if (id === 's2') throw new Error('network')
+        return kpis
+      })
+      openAll()
+      expect(await screen.findByRole('alert')).toBeInTheDocument()
+      expect(screen.queryByLabelText('Özet rakamlar')).not.toBeInTheDocument()
+    })
+  })
+
   it('says the rate is empty (not 0 %) when nothing was accrued', async () => {
     reports.fetchKpis.mockResolvedValue({ ...kpis, accruedKurus: 0, ratePct: null, collectedForMonthKurus: 0 })
     open()

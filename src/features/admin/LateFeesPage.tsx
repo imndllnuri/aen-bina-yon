@@ -19,6 +19,9 @@ import { ConfirmDialog } from './components/ConfirmDialog'
 import { SiteGate } from './components/SiteGate'
 import { useRefreshCharges } from './queries'
 
+/** Rows on the screen at first: thousands at once make a phone very slow. The choice and the total are always about every line. */
+const STEP = 200
+
 const debtLabel = (line: LateFeeLine) => `${line.typeName}${line.period ? ` · ${monthLabel(line.period)}` : ''}`
 
 function Rules({ preview }: { preview: LateFeePreview }) {
@@ -79,6 +82,7 @@ function LateFeesContent({ site }: { site: AdminSite }) {
   const refreshCharges = useRefreshCharges(site.id)
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set())
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [shown, setShown] = useState(STEP)
   const [keyFor] = useState(() => createRequestIds())
 
   const preview = query.data
@@ -126,8 +130,13 @@ function LateFeesContent({ site }: { site: AdminSite }) {
         ) : (
           <>
             <p className="text-sm text-muted-foreground">Yazmak istemediğiniz satırların işaretini kaldırın. Onaylamadan hiçbir şey yazılmaz.</p>
+            {/* on a phone the head of the table, with its "all" box, is not shown */}
+            <label className="flex w-fit items-center gap-2 py-1 text-sm font-medium sm:hidden">
+              <Checkbox checked={allSelected ? true : selected.size > 0 ? 'indeterminate' : false} onCheckedChange={(checked) => toggleAll(checked === true)} aria-label="Hepsini seç" />
+              Hepsini seç ({lines.length})
+            </label>
             <div className="rounded-lg border bg-card">
-              <Table>
+              <Table className="phone-cards phone-cards-check">
                 <TableHeader>
                   <TableRow>
                     <TableHead className="w-10">
@@ -146,7 +155,7 @@ function LateFeesContent({ site }: { site: AdminSite }) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {lines.map((line) => {
+                  {lines.slice(0, shown).map((line) => {
                     const on = selected.has(line.chargeId)
                     return (
                       <TableRow key={line.chargeId} className={on ? undefined : 'text-muted-foreground'}>
@@ -154,17 +163,17 @@ function LateFeesContent({ site }: { site: AdminSite }) {
                           <Checkbox checked={on} onCheckedChange={(checked) => toggle(line.chargeId, checked === true)} aria-label={`${unitName(line)} ${debtLabel(line)} için tazminat yaz`} />
                         </TableCell>
                         <TableCell className="whitespace-nowrap font-medium">{unitName(line)}</TableCell>
-                        <TableCell>
+                        <TableCell data-label="Borç">
                           {debtLabel(line)}
                           {!line.tenantVisible && <div className="text-xs text-muted-foreground">Yalnızca malike görünür</div>}
                         </TableCell>
-                        <TableCell className="whitespace-nowrap">{formatDate(line.dueDate)}</TableCell>
-                        <TableCell className="text-right tabular-nums">{formatKurus(line.remainingKurus)}</TableCell>
-                        <TableCell className="whitespace-nowrap">
+                        <TableCell data-label="Son ödeme" className="whitespace-nowrap">{formatDate(line.dueDate)}</TableCell>
+                        <TableCell data-label="Ödenmemiş" className="text-right tabular-nums">{formatKurus(line.remainingKurus)}</TableCell>
+                        <TableCell data-label="Gecikme" className="whitespace-nowrap">
                           {lateLabel(line.days, preview.method)}
                           {line.billedKurus > 0 && <div className="text-xs text-muted-foreground">daha önce yazılan: {formatKurus(line.billedKurus)}</div>}
                         </TableCell>
-                        <TableCell className="text-right font-medium tabular-nums">{formatKurus(line.amountKurus)}</TableCell>
+                        <TableCell data-label="Yazılacak" className="text-right font-medium tabular-nums">{formatKurus(line.amountKurus)}</TableCell>
                       </TableRow>
                     )
                   })}
@@ -179,6 +188,16 @@ function LateFeesContent({ site }: { site: AdminSite }) {
                 </TableFooter>
               </Table>
             </div>
+            {lines.length > shown && (
+              <div className="flex flex-wrap items-center gap-3">
+                <p role="status" className="text-sm text-muted-foreground">
+                  Ekranda ilk {shown} satır var (toplam {lines.length}). Seçim, toplam ve onay <b>bütün</b> satırları kapsar.
+                </p>
+                <Button variant="outline" size="sm" onClick={() => setShown(shown + STEP)}>
+                  Daha fazla göster
+                </Button>
+              </div>
+            )}
             <div className="flex justify-end">
               <Button onClick={() => setConfirmOpen(true)} disabled={totals.count === 0 || !preview.typeReady}>
                 Onayla ve yaz
@@ -196,7 +215,7 @@ function LateFeesContent({ site }: { site: AdminSite }) {
             için Borçlandırma sayfasında ilgili “Gecikme Tazminatı” satırını iptal edin.
           </p>
           <div className="rounded-lg border bg-card">
-            <Table>
+            <Table className="phone-cards">
               <TableHeader>
                 <TableRow>
                   <TableHead>Daire</TableHead>
@@ -210,10 +229,10 @@ function LateFeesContent({ site }: { site: AdminSite }) {
                 {preview.over.map((line) => (
                   <TableRow key={line.chargeId}>
                     <TableCell className="whitespace-nowrap font-medium">{unitName(line)}</TableCell>
-                    <TableCell>{debtLabel(line)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatKurus(line.feeKurus)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatKurus(line.billedKurus)}</TableCell>
-                    <TableCell className="text-right font-medium tabular-nums">{formatKurus(-line.amountKurus)}</TableCell>
+                    <TableCell data-label="Borç">{debtLabel(line)}</TableCell>
+                    <TableCell data-label="Olması gereken" className="text-right tabular-nums">{formatKurus(line.feeKurus)}</TableCell>
+                    <TableCell data-label="Yazılan" className="text-right tabular-nums">{formatKurus(line.billedKurus)}</TableCell>
+                    <TableCell data-label="Fazla" className="text-right font-medium tabular-nums">{formatKurus(-line.amountKurus)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

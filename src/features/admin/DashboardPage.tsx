@@ -3,17 +3,19 @@ import { ErrorBlock, LoadingBlock } from '@/components/StateBlocks'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { MonthlyChart } from '@/features/reports/components/MonthlyChart'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { reportErrorMessage, type Kpis } from '@/features/reports/api'
+import { sumKpis, sumMonths } from '@/features/reports/lib/sum'
 import { addMonths } from '@/features/reports/lib/months'
 import { methodLabel } from '@/features/reports/lib/sheets'
-import { useCollections, useDebts, useKpis, useMonthly } from '@/features/reports/queries'
+import { useCollections, useDashboardOfSites, useDebts, useKpis, useMonthly } from '@/features/reports/queries'
 import { shiftDate } from '@/features/transfers/lib/lines'
 import { currentMonthIstanbul, formatDateTime, monthLabel, todayIstanbul } from '@/lib/format'
 import { formatKurus } from '@/lib/money'
 import { SendReminderButton } from '@/features/reminders/SendReminderButton'
 import type { AdminSite } from './api'
 import { SiteGate } from './components/SiteGate'
-import { contractStatus } from './lib/sites'
+import { contractStatus, sitePath } from './lib/sites'
 import { useSiteContracts } from './queries'
 
 /** Things that need the admin: overdue debt (with the reminder button), transfer notices, open requests, the contract. */
@@ -92,21 +94,23 @@ function Kpi({ label, value, hint, to }: { label: string; value: string; hint: s
   )
 }
 
-function KpiRow({ kpis }: { kpis: Kpis }) {
+/** `links: false`: the numbers of several sites together; the pages behind the boxes show one site. */
+function KpiRow({ kpis, links = true }: { kpis: Kpis; links?: boolean }) {
+  const to = (path: string) => (links ? path : undefined)
   const month = monthLabel(kpis.month)
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Özet rakamlar">
-      <Kpi label="Bu ay tahakkuk" value={formatKurus(kpis.accruedKurus)} hint={`${month} borçları`} to="/yonetim/raporlar?r=aylik" />
-      <Kpi label="Bu ay tahsil edilen" value={formatKurus(kpis.collectedKurus)} hint="Bu ay alınan ödemeler" to="/yonetim/raporlar?r=tahsilat" />
+      <Kpi label="Bu ay tahakkuk" value={formatKurus(kpis.accruedKurus)} hint={`${month} borçları`} to={to('/yonetim/raporlar?r=aylik')} />
+      <Kpi label="Bu ay tahsil edilen" value={formatKurus(kpis.collectedKurus)} hint="Bu ay alınan ödemeler" to={to('/yonetim/raporlar?r=tahsilat')} />
       <Kpi
         label="Bu ayın borçlarından ödenen"
         value={kpis.ratePct === null ? '—' : `%${percent.format(kpis.ratePct)}`}
         hint={kpis.ratePct === null ? 'Bu ay borçlandırma yok' : `${formatKurus(kpis.collectedForMonthKurus)} / ${formatKurus(kpis.accruedKurus)}`}
       />
-      <Kpi label="Toplam alacak" value={formatKurus(kpis.receivableKurus)} hint="Tüm açık borçlar" to="/yonetim/raporlar?r=borclar" />
-      <Kpi label="Gecikmiş daire" value={String(kpis.overdueUnits)} hint={`${formatKurus(kpis.overdueKurus)} gecikmiş tutar`} to="/yonetim/raporlar?r=borclar" />
-      <Kpi label="Bekleyen havale" value={String(kpis.pendingNotices)} hint="Onay bekleyen bildirim" to="/yonetim/havale-onaylari" />
-      <Kpi label="Açık talep" value={String(kpis.openRequests)} hint="Henüz çözülmemiş talepler" to="/yonetim/talepler" />
+      <Kpi label="Toplam alacak" value={formatKurus(kpis.receivableKurus)} hint="Tüm açık borçlar" to={to('/yonetim/raporlar?r=borclar')} />
+      <Kpi label="Gecikmiş daire" value={String(kpis.overdueUnits)} hint={`${formatKurus(kpis.overdueKurus)} gecikmiş tutar`} to={to('/yonetim/raporlar?r=borclar')} />
+      <Kpi label="Bekleyen havale" value={String(kpis.pendingNotices)} hint="Onay bekleyen bildirim" to={to('/yonetim/havale-onaylari')} />
+      <Kpi label="Açık talep" value={String(kpis.openRequests)} hint="Henüz çözülmemiş talepler" to={to('/yonetim/talepler')} />
     </div>
   )
 }
@@ -233,10 +237,120 @@ function DashboardContent({ site }: { site: AdminSite }) {
   )
 }
 
+/** Genel Bakış for "Tüm siteler": the sites added up, and one line per site to see which one needs attention. */
+function AllSitesDashboard({ sites }: { sites: AdminSite[] }) {
+  const today = todayIstanbul()
+  const thisMonth = currentMonthIstanbul()
+  const data = useDashboardOfSites(sites.map((s) => s.id), addMonths(thisMonth, -11), thisMonth, shiftDate(today, -365), today)
+  const all = [...data.kpis, ...data.monthly, ...data.debts, ...data.latest]
+  const failed = all.find((q) => q.isError)
+  // A sum without one of the sites would be a wrong number, so nothing is shown until every site has answered.
+  if (failed) return <ErrorBlock text={reportErrorMessage(failed.error)} onRetry={() => all.forEach((q) => q.isError && void q.refetch())} />
+  if (all.some((q) => q.isPending)) return <LoadingBlock />
+
+  const perSite = sites.flatMap((site, i) => {
+    const kpis = data.kpis[i].data
+    return kpis ? [{ site, kpis }] : []
+  })
+  const withSite = <T,>(lists: { data?: T[] }[]) => lists.flatMap((list, i) => (list.data ?? []).map((row) => ({ site: sites[i], row })))
+  const debts = withSite(data.debts).sort((a, b) => b.row.balanceKurus - a.row.balanceKurus).slice(0, 10)
+  const latest = withSite(data.latest).sort((a, b) => b.row.paidAt.localeCompare(a.row.paidAt)).slice(0, 10)
+
+  return (
+    <div className="space-y-8">
+      <KpiRow kpis={sumKpis(perSite.map((s) => s.kpis))} links={false} />
+
+      <Section title="Sitelere göre">
+        <div className="rounded-lg border bg-card">
+          <Table className="phone-cards">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Site</TableHead>
+                <TableHead className="text-right">Bu ay tahakkuk</TableHead>
+                <TableHead className="text-right">Ödenen</TableHead>
+                <TableHead className="text-right">Gecikmiş</TableHead>
+                <TableHead className="text-right">Havale</TableHead>
+                <TableHead className="text-right">Talep</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {perSite.map(({ site, kpis }) => (
+                <TableRow key={site.id}>
+                  <TableCell>
+                    <Link to={sitePath(site.id)} className="font-medium text-primary underline-offset-4 hover:underline">
+                      {site.name}
+                    </Link>
+                  </TableCell>
+                  <TableCell data-label="Bu ay tahakkuk" className="text-right tabular-nums">{formatKurus(kpis.accruedKurus)}</TableCell>
+                  <TableCell data-label="Ödenen" className="text-right tabular-nums">{kpis.ratePct === null ? '—' : `%${percent.format(kpis.ratePct)}`}</TableCell>
+                  <TableCell data-label="Gecikmiş" className="text-right tabular-nums">
+                    {formatKurus(kpis.overdueKurus)} <span className="text-xs text-muted-foreground">({kpis.overdueUnits} daire)</span>
+                  </TableCell>
+                  <TableCell data-label="Bekleyen havale" className="text-right tabular-nums">{kpis.pendingNotices}</TableCell>
+                  <TableCell data-label="Açık talep" className="text-right tabular-nums">{kpis.openRequests}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </Section>
+
+      <Section title="Son 12 ay">
+        <div className="rounded-lg border bg-card p-4">
+          <MonthlyChart rows={sumMonths(data.monthly.map((m) => m.data ?? []))} />
+        </div>
+      </Section>
+
+      <div className="grid gap-8 lg:grid-cols-2">
+        <Section title="En çok borcu olan 10 daire">
+          {debts.length === 0 ? (
+            <p role="status" className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">
+              Borcu olan daire yok.
+            </p>
+          ) : (
+            <ul className="divide-y rounded-lg border bg-card text-sm" aria-label="En çok borcu olan daireler">
+              {debts.map(({ site, row }) => (
+                <li key={row.unitId} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <span className="min-w-0">
+                    <span className="font-medium">{row.unitLabel}</span> · {row.owners ?? '—'}
+                    <span className="block text-xs text-muted-foreground">{site.name}</span>
+                  </span>
+                  <span className="shrink-0 tabular-nums">{formatKurus(row.balanceKurus)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+        <Section title="Son ödemeler">
+          {latest.length === 0 ? (
+            <p role="status" className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">
+              Henüz ödeme yok.
+            </p>
+          ) : (
+            <ul className="divide-y rounded-lg border bg-card text-sm" aria-label="Son ödemeler listesi">
+              {latest.map(({ site, row }) => (
+                <li key={row.paymentId} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <span className="min-w-0">
+                    <span className="font-medium">{row.unitLabel}</span> · {methodLabel(row.method)}
+                    <span className="block text-xs text-muted-foreground">
+                      {site.name} · {formatDateTime(row.paidAt)}
+                    </span>
+                  </span>
+                  <span className="shrink-0 tabular-nums">{formatKurus(row.amountKurus)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+      </div>
+    </div>
+  )
+}
+
 /** Genel Bakış: the numbers of the month, the last 12 months, the biggest debts and the latest payments. */
 export function AdminDashboardPage() {
   return (
-    <SiteGate title="Genel Bakış" description="Sitenizin bugünkü durumu. Rakamları veritabanı hesaplar; kutulara basarak ilgili sayfaya geçebilirsiniz.">
+    <SiteGate title="Genel Bakış" description="Sitenizin bugünkü durumu. Rakamları veritabanı hesaplar; kutulara basarak ilgili sayfaya geçebilirsiniz." allSites={(sites) => <AllSitesDashboard sites={sites} />}>
       {(site) => <DashboardContent site={site} />}
     </SiteGate>
   )

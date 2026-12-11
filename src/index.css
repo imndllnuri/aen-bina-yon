@@ -280,6 +280,14 @@
   .phone-cards > tbody > tr > td[data-title]::before { content: attr(data-title) ' ' }
   /* buttons in a row: from the left, and on a second line when they do not fit */
   .phone-cards > tbody > tr > td > .flex { flex-wrap: wrap; justify-content: flex-start }
+  /* a table with a tick box in front: the box stands left of the card, the second cell is the title */
+  .phone-cards-check > tbody > tr { position: relative; padding-left: 2.75rem }
+  .phone-cards-check > tbody > tr > td:first-child { position: absolute; top: 0.5rem; left: 0; width: 2.75rem; min-height: 2.5rem; padding: 0.375rem 0 0 0.75rem }
+  .phone-cards-check > tbody > tr > td:nth-child(2) { font-size: 1rem }
+  .phone-cards > thead [role='checkbox'] { display: none }
+  .phone-cards > tfoot, .phone-cards > tfoot > tr { display: block; width: 100% }
+  .phone-cards > tfoot > tr { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0.75rem }
+  .phone-cards > tfoot > tr > td { display: block; padding: 0 }
   .phone-cards > tbody > tr > td:empty { display: none }
 }
 
