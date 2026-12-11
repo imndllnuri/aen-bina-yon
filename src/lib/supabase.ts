@@ -40,3 +40,12 @@ function create(): SupabaseClient<Database> | null {
  */
 export const supabase = create()
 export const isSupabaseConfigured = supabase !== null
+
+/**
+ * A second client that keeps nothing: only to find out whether a password is right. Logging in with the real client would replace the
+ * session of this browser by a weaker one (password only), and an admin with two-step login would be thrown out of the panel.
+ */
+export function createPasswordCheckClient(): SupabaseClient<Database> | null {
+  if (!url || !anonKey) return null
+  return createClient<Database>(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'password-check' } })
+}

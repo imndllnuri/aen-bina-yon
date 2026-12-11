@@ -42,6 +42,12 @@ async function submit(user: User, password: string, { confirm = password, consen
   await user.click(screen.getByRole('button', { name: /kaydet/ }))
 }
 
+it('the link from a "forgot password" e-mail is not enough when two-step login is on: the code comes first', async () => {
+  renderRoutes(routes, { path: '/sifre-yenile', authState: signedInState(['admin'], 'sahip@ornek.com', true, 'needed') })
+  expect(await screen.findByLabelText(/6 haneli kod/)).toBeInTheDocument()
+  expect(screen.queryByLabelText(/^Yeni şifre/)).not.toBeInTheDocument()
+})
+
 describe('SetPassword page (invite)', () => {
   it('shows whose account is being activated', () => {
     renderRoutes(routes, { path: '/auth/onay', authState: signedInState(['resident'], 'yeni@ornek.com') })

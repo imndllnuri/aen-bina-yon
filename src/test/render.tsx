@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import { createMemoryRouter, type RouteObject } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { AUTH_QUERY_KEY, type AuthState } from '@/lib/auth'
+import { AUTH_QUERY_KEY, type AuthState, type SecondStep } from '@/lib/auth'
 
 /**
  * Renders routes in memory with a fresh query cache.
@@ -26,6 +26,6 @@ export function renderRoutes(routes: RouteObject[], options: { path: string; aut
 export const anonymousState: AuthState = { status: 'anonymous', session: null, roles: [] }
 
 /** A signed-in state with the given roles. The session is a stub: tests only read the id and e-mail. */
-export function signedInState(roles: ('admin' | 'resident')[], email = 'kisi@ornek.com', active = true): AuthState {
-  return { status: 'signed-in', session: { user: { id: 'user-1', email } } as never, roles, active }
+export function signedInState(roles: ('admin' | 'resident')[], email = 'kisi@ornek.com', active = true, secondStep: SecondStep = 'done'): AuthState {
+  return { status: 'signed-in', session: { user: { id: 'user-1', email } } as never, roles, active, secondStep }
 }

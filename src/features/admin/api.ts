@@ -625,6 +625,7 @@ export const requestAdminLink = (siteId: string, profileId: string) => callInvit
 /** Messages for the codes the function can answer with. */
 export const inviteErrorMessages: Record<string, string> = {
   forbidden: 'You are not allowed to do this.',
+  second_step_needed: 'Please log out and log in again with your 6-digit code.',
   unit_not_found: 'This flat was not found, or it is archived.',
   already_linked: 'This person is already registered in this flat with the same relationship.',
   email_in_use_elsewhere: 'This e-mail address is used by another account. Please try a different address.',

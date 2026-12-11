@@ -6,6 +6,7 @@ import { homePathFor, useAuthState, type Role } from '@/lib/auth'
 /**
  * Wraps a panel layout. Lets the person in only when their role matches.
  *  - not logged in (or no backend yet) -> /giris
+ *  - the code of two-step login missing -> /giris
  *  - wrong role                        -> the panel they are allowed to use
  *
  * This is a convenience for the interface only. The real protection is
@@ -25,6 +26,7 @@ export function RequireRole({ role, children }: { role: Role; children: ReactNod
   }
 
   if (isError || data.status !== 'signed-in') return <Navigate to="/giris" replace />
+  if (data.secondStep === 'needed') return <Navigate to="/giris" replace /> // the login page asks for the code
   if (data.roles.includes(role)) return <>{children}</>
   return <Navigate to={homePathFor(data.roles)} replace />
 }

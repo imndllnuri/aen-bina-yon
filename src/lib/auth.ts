@@ -7,13 +7,16 @@ import { supabase } from '@/lib/supabase'
 /** The two panels at launch (plan, section 5). */
 export type Role = 'admin' | 'resident'
 
+/** Two-step login: 'off' = not switched on, 'needed' = the code is still missing, 'done' (see migration 0025). */
+export type SecondStep = 'off' | 'needed' | 'done'
+
 export type AuthState =
   /** No Supabase project is connected yet (no env variables). */
   | { status: 'unconfigured'; session: null; roles: [] }
   /** Backend is connected but nobody is logged in. */
   | { status: 'anonymous'; session: null; roles: [] }
   /** `active` is false for a deactivated person: they keep their login but have no roles at all. */
-  | { status: 'signed-in'; session: Session; roles: Role[]; active: boolean }
+  | { status: 'signed-in'; session: Session; roles: Role[]; active: boolean; secondStep: SecondStep }
 
 export const AUTH_QUERY_KEY = ['auth'] as const
 
@@ -24,6 +27,7 @@ export const AUTH_QUERY_KEY = ['auth'] as const
  *  - a current row in unit_residents          -> resident (end_date = the day they moved out)
  * Row Level Security makes sure a user only ever sees their own rows.
  * A deactivated person (profiles.is_active = false) gets no roles.
+ * The database also says whether the code of two-step login is still missing (it refuses all admin work until then).
  */
 export async function loadAuthState(): Promise<AuthState> {
   if (!supabase) return { status: 'unconfigured', session: null, roles: [] }
@@ -33,7 +37,7 @@ export async function loadAuthState(): Promise<AuthState> {
 
   const userId = data.session.user.id
   const today = todayIstanbul()
-  const [members, owned, residents, profile] = await Promise.all([
+  const [members, owned, residents, profile, step] = await Promise.all([
     supabase.from('site_members').select('role').eq('profile_id', userId),
     supabase.from('company_owners').select('company_id').eq('profile_id', userId),
     supabase
@@ -43,22 +47,25 @@ export async function loadAuthState(): Promise<AuthState> {
       .lte('start_date', today)
       .or(`end_date.is.null,end_date.gt.${today}`),
     supabase.from('profiles').select('is_active').eq('id', userId).maybeSingle(),
+    supabase.rpc('my_second_step'),
   ])
   if (members.error) throw members.error
   if (owned.error) throw owned.error
   if (residents.error) throw residents.error
   if (profile.error) throw profile.error
+  if (step.error) throw step.error
+  const secondStep: SecondStep = step.data === 'off' || step.data === 'done' ? step.data : 'needed'
 
   // A deactivated person still has rows in site_members / unit_residents, but every database rule
   // already refuses them. Show "account deactivated" instead of empty panels.
   if (profile.data && !profile.data.is_active) {
-    return { status: 'signed-in', session: data.session, roles: [], active: false }
+    return { status: 'signed-in', session: data.session, roles: [], active: false, secondStep }
   }
 
   const roles: Role[] = []
   if (members.data.some((row) => row.role === 'admin') || owned.data.length > 0) roles.push('admin')
   if (residents.data.length > 0) roles.push('resident')
-  return { status: 'signed-in', session: data.session, roles, active: true }
+  return { status: 'signed-in', session: data.session, roles, active: true, secondStep }
 }
 
 export function useAuthState() {

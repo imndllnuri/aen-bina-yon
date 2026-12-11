@@ -7,12 +7,16 @@ const client = vi.hoisted(() => ({
   rpc: vi.fn(),
   auth: { signInWithPassword: vi.fn(), updateUser: vi.fn(), signOut: vi.fn() },
 }))
-vi.mock('@/lib/supabase', () => ({ supabase: client }))
+// The login that only checks the current password uses a client of its own, so the session of this browser stays as strong as it was.
+const checker = vi.hoisted(() => ({ auth: { signInWithPassword: vi.fn(), signOut: vi.fn() } }))
+vi.mock('@/lib/supabase', () => ({ supabase: client, createPasswordCheckClient: () => checker }))
 
 beforeEach(() => {
   client.from.mockReset()
   client.rpc.mockReset()
   client.auth.signInWithPassword.mockReset()
+  checker.auth.signInWithPassword.mockReset()
+  checker.auth.signOut.mockReset().mockResolvedValue({ error: null })
   client.auth.updateUser.mockReset()
   client.auth.signOut.mockReset()
 })
@@ -80,36 +84,38 @@ describe('changeMyPassword', () => {
   const ok = { error: null }
   it('checks the current password, saves the new one, then closes the other sessions (in this order)', async () => {
     const order: string[] = []
-    client.auth.signInWithPassword.mockImplementation(async () => (order.push('check'), ok))
+    checker.auth.signInWithPassword.mockImplementation(async () => (order.push('check'), ok))
     client.auth.updateUser.mockImplementation(async () => (order.push('save'), ok))
     client.auth.signOut.mockImplementation(async () => (order.push('others'), ok))
     expect(await changeMyPassword('a@b.com', 'eski', 'yeni-sifre-1')).toEqual({ ok: true, othersClosed: true })
     expect(order).toEqual(['check', 'save', 'others'])
-    expect(client.auth.signInWithPassword).toHaveBeenCalledWith({ email: 'a@b.com', password: 'eski' })
+    expect(checker.auth.signInWithPassword).toHaveBeenCalledWith({ email: 'a@b.com', password: 'eski' })
     expect(client.auth.updateUser).toHaveBeenCalledWith({ password: 'yeni-sifre-1' })
+    expect(client.auth.signInWithPassword).not.toHaveBeenCalled() // the real session is not replaced by a password-only one
+    expect(checker.auth.signOut).toHaveBeenCalledWith({ scope: 'local' }) // and the checking login is not left open
     expect(client.auth.signOut).toHaveBeenCalledWith({ scope: 'others' })
   })
   it('stops at a wrong current password: nothing is saved and no session is closed', async () => {
-    client.auth.signInWithPassword.mockResolvedValue({ error: { code: 'invalid_credentials' } })
+    checker.auth.signInWithPassword.mockResolvedValue({ error: { code: 'invalid_credentials' } })
     expect(await changeMyPassword('a@b.com', 'yanlis', 'yeni-sifre-1')).toEqual({ ok: false, reason: 'wrong-current' })
     expect(client.auth.updateUser).not.toHaveBeenCalled()
     expect(client.auth.signOut).not.toHaveBeenCalled()
   })
   it('passes other login problems through (they are not "wrong password")', async () => {
-    client.auth.signInWithPassword.mockResolvedValue({ error: { code: 'over_request_rate_limit' } })
+    checker.auth.signInWithPassword.mockResolvedValue({ error: { code: 'over_request_rate_limit' } })
     expect(await changeMyPassword('a@b.com', 'eski', 'yeni-sifre-1')).toEqual({ ok: false, reason: 'rate-limited' })
-    client.auth.signInWithPassword.mockResolvedValue({ error: { code: 'user_banned' } })
+    checker.auth.signInWithPassword.mockResolvedValue({ error: { code: 'user_banned' } })
     expect(await changeMyPassword('a@b.com', 'eski', 'yeni-sifre-1')).toEqual({ ok: false, reason: 'banned' })
     expect(client.auth.updateUser).not.toHaveBeenCalled()
   })
   it('reports a refused new password and does not close the other sessions', async () => {
-    client.auth.signInWithPassword.mockResolvedValue(ok)
+    checker.auth.signInWithPassword.mockResolvedValue(ok)
     client.auth.updateUser.mockResolvedValue({ error: { code: 'weak_password' } })
     expect(await changeMyPassword('a@b.com', 'eski', 'yeni-sifre-1')).toEqual({ ok: false, reason: 'weak-password' })
     expect(client.auth.signOut).not.toHaveBeenCalled()
   })
   it('says the password changed even when closing the other sessions failed', async () => {
-    client.auth.signInWithPassword.mockResolvedValue(ok)
+    checker.auth.signInWithPassword.mockResolvedValue(ok)
     client.auth.updateUser.mockResolvedValue(ok)
     client.auth.signOut.mockResolvedValue({ error: { code: 'unexpected_failure' } })
     expect(await changeMyPassword('a@b.com', 'eski', 'yeni-sifre-1')).toEqual({ ok: true, othersClosed: false })

@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { AUTH_QUERY_KEY, homePathFor, loadAuthState, useAuthState, useSignOut } from '@/lib/auth'
 import { setRememberMe } from '@/lib/session-storage'
 import { authMessages, signInWithPassword, type AuthFailure } from './auth-api'
+import { CodeStep } from './CodeStep'
 import { loginSchema, type LoginValues } from './auth-schemas'
 import { AuthShell, PasswordInput, ProblemNote } from './AuthShell'
 
@@ -46,7 +47,7 @@ export function Login() {
     try {
       // Load the person's roles now, then go to their panel.
       const state = await queryClient.fetchQuery({ queryKey: AUTH_QUERY_KEY, queryFn: loadAuthState, staleTime: 0 })
-      if (state.status === 'signed-in' && state.roles.length > 0) navigate(homePathFor(state.roles), { replace: true })
+      if (state.status === 'signed-in' && state.secondStep !== 'needed' && state.roles.length > 0) navigate(homePathFor(state.roles), { replace: true })
     } catch {
       // Signed in, but the roles could not be loaded. The page below shows a "try again" card.
       void queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEY })
@@ -93,6 +94,7 @@ export function Login() {
         </AuthShell>
       )
     }
+    if (auth.data.secondStep === 'needed') return <CodeStep email={auth.data.session.user.email} />
     if (auth.data.roles.length > 0) return <Navigate to={homePathFor(auth.data.roles)} replace />
     // Signed in, but not linked to any site or unit yet.
     return (

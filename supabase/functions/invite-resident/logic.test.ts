@@ -285,7 +285,7 @@ describe('linkTypeFor', () => {
 describe('STATUS_FOR', () => {
   it('has a sensible HTTP status for every error code', () => {
     const codes: ErrorCode[] = [
-      'invalid_request', 'origin_not_allowed', 'forbidden', 'unit_not_found', 'already_linked',
+      'invalid_request', 'origin_not_allowed', 'forbidden', 'second_step_needed', 'unit_not_found', 'already_linked',
       'email_in_use_elsewhere', 'account_inactive', 'already_active', 'failed',
     ]
     for (const code of codes) expect(STATUS_FOR[code]).toBeGreaterThanOrEqual(400)

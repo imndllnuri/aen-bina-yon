@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase'
+import { createPasswordCheckClient, supabase } from '@/lib/supabase'
 
 export type AuthFailure =
   | 'invalid-credentials'
@@ -7,6 +7,8 @@ export type AuthFailure =
   | 'weak-password'
   | 'same-password'
   | 'banned'
+  | 'wrong-code'
+  | 'second-step'
   | 'no-session'
   | 'not-configured'
   | 'failed'
@@ -21,6 +23,8 @@ export const authMessages: Record<AuthFailure, string> = {
   'weak-password': 'Bu şifre çok zayıf. Daha uzun ve tahmin edilmesi zor bir şifre seçin.',
   'same-password': 'Yeni şifre, eski şifrenizle aynı olamaz.',
   banned: 'Hesabınız devre dışı bırakılmış. Lütfen yönetimle iletişime geçin.',
+  'wrong-code': 'Kod hatalı ya da süresi dolmuş. Uygulamadaki yeni kodu yazın. Telefonunuzun saati doğru olmalı.',
+  'second-step': 'Bu işlem için önce telefonunuzdaki 6 haneli kodla giriş yapmalısınız.',
   'no-session': 'Oturumunuz bulunamadı. Lütfen e-postadaki bağlantıyı yeniden açın.',
   'not-configured': 'Sunucu bağlantısı henüz kurulmadı. Lütfen daha sonra tekrar deneyin.',
   failed: 'İşlem şu anda yapılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.',
@@ -47,6 +51,12 @@ export function classifyAuthError(error: AuthLikeError): AuthFailure {
       return 'weak-password'
     case 'same_password':
       return 'same-password'
+    case 'mfa_verification_failed':
+    case 'mfa_challenge_expired':
+    case 'mfa_verification_rejected':
+      return 'wrong-code'
+    case 'insufficient_aal':
+      return 'second-step'
     case 'user_banned':
       return 'banned'
     case 'session_not_found':
@@ -63,6 +73,20 @@ export async function signInWithPassword(email: string, password: string): Promi
   try {
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     return error ? { ok: false, reason: classifyAuthError(error) } : { ok: true }
+  } catch {
+    return { ok: false, reason: 'failed' }
+  }
+}
+
+/** Is this the password of this person? The session of this browser does not change. */
+export async function checkPassword(email: string, password: string): Promise<AuthResult> {
+  const checker = createPasswordCheckClient()
+  if (!checker) return { ok: false, reason: 'not-configured' }
+  try {
+    const { error } = await checker.auth.signInWithPassword({ email, password })
+    if (error) return { ok: false, reason: classifyAuthError(error) }
+    await checker.auth.signOut({ scope: 'local' }).catch(() => undefined) // the login was only a question
+    return { ok: true }
   } catch {
     return { ok: false, reason: 'failed' }
   }

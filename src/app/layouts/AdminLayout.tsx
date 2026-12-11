@@ -32,6 +32,7 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { site } from '@/config/site'
 import { useSignOut } from '@/lib/auth'
+import { SecondStepNotice } from './SecondStepNotice'
 
 // Sidebar groups from the plan (section 8). Only the pages that exist in Faz 1 are listed.
 const groups: NavGroup[] = [
@@ -131,6 +132,7 @@ export function AdminLayout() {
           </div>
         </header>
 
+        <SecondStepNotice />
         <main className="flex-1">
           <Outlet />
           {/* a new page starts at its top; "back" returns to where you were */}

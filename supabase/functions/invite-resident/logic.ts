@@ -172,6 +172,8 @@ export type ErrorCode =
   | 'invalid_request'
   | 'origin_not_allowed'
   | 'forbidden'
+  /** Two-step login is on for the caller, but this login has only the password (migration 0025). */
+  | 'second_step_needed'
   | 'unit_not_found'
   | 'already_linked'
   | 'email_in_use_elsewhere'
@@ -183,6 +185,7 @@ export const STATUS_FOR: Record<ErrorCode, number> = {
   invalid_request: 400,
   origin_not_allowed: 403,
   forbidden: 403,
+  second_step_needed: 403,
   unit_not_found: 404,
   already_linked: 409,
   email_in_use_elsewhere: 409,

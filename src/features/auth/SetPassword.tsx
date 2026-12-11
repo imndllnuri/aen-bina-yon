@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { KVKK_VERSION } from '@/config/kvkk'
 import { homePathFor, useAuthState } from '@/lib/auth'
 import { acceptKvkk, authMessages, updatePassword, type AuthFailure } from './auth-api'
+import { CodeStep } from './CodeStep'
 import { invitePasswordSchema, MIN_PASSWORD_LENGTH, newPasswordSchema, type NewPasswordValues } from './auth-schemas'
 import { AuthShell, PasswordInput, ProblemNote } from './AuthShell'
 
@@ -93,6 +94,8 @@ export function SetPassword({ mode }: { mode: Mode }) {
   if (auth.isError || auth.data.status !== 'signed-in') return <LinkProblem mode={mode} />
 
   const { session, roles } = auth.data
+  // A link from the e-mail is only one step too: with two-step login on, the code comes before a new password.
+  if (auth.data.secondStep === 'needed') return <CodeStep email={session.user.email} />
 
   const finish = () => {
     toast.success('Şifreniz kaydedildi.')

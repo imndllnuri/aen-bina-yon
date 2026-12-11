@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderRoutes, signedInState } from '@/test/render'
+import type { AuthState } from '@/lib/auth'
 import type { MyProfile } from './api'
 import { ProfilePage } from './ProfilePage'
 
@@ -11,20 +12,32 @@ const resident = vi.hoisted(() => ({ fetchMyUnits: vi.fn() }))
 vi.mock('@/features/resident/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/features/resident/api')>()), ...resident }))
 const admin = vi.hoisted(() => ({ fetchAdminSites: vi.fn() }))
 vi.mock('@/features/admin/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/features/admin/api')>()), ...admin }))
+// Who is logged in stays the same when a page asks again (there is no Supabase behind these tests).
+const login = vi.hoisted(() => ({ state: null as unknown }))
+vi.mock('@/lib/auth', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/auth')>()), useAuthState: () => ({ data: login.state }) }))
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn() }))
 vi.mock('sonner', () => ({ toast }))
 const phoneApi = vi.hoisted(() => ({ requestPhoneCode: vi.fn(), verifyPhoneCode: vi.fn() }))
 vi.mock('@/features/phone/api', () => phoneApi)
 
+const step = vi.hoisted(() => ({ fetchDevices: vi.fn(), startDevice: vi.fn(), confirmDevice: vi.fn(), removeDevice: vi.fn() }))
+vi.mock('@/features/auth/second-step', () => step)
+const authApi = vi.hoisted(() => ({ checkPassword: vi.fn() }))
+vi.mock('@/features/auth/auth-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/features/auth/auth-api')>()), ...authApi }))
+
 const plain = (s: string | null) => (s ?? '').replace(/\u00a0/g, ' ')
 const profile = (over: Partial<MyProfile> = {}): MyProfile => ({
   fullName: 'Ayşe Kaya', phone: '0532 111 22 33', phoneVerifiedAt: null, email: 'ayse@ornek.com', kvkkAt: '2026-11-12T08:30:00Z', kvkkVersion: 'v1', prefs: {}, ...over,
 })
-const open = (roles: ('admin' | 'resident')[] = ['resident']) =>
-  renderRoutes([{ path: '/profil', element: <ProfilePage /> }], { path: '/profil', authState: signedInState(roles, 'kisi@ornek.com') })
+const open = (roles: ('admin' | 'resident')[] = ['resident']) => {
+  login.state = signedInState(roles, 'kisi@ornek.com')
+  return renderRoutes([{ path: '/profil', element: <ProfilePage /> }], { path: '/profil', authState: login.state as AuthState })
+}
 
 beforeEach(() => {
   for (const fn of [...Object.values(api), ...Object.values(resident), ...Object.values(admin), ...Object.values(toast)]) fn.mockReset()
+  for (const fn of [...Object.values(step), ...Object.values(authApi)]) fn.mockReset()
+  step.fetchDevices.mockResolvedValue([])
   api.fetchMyProfile.mockResolvedValue(profile())
   api.saveMyContact.mockResolvedValue(undefined)
   api.saveMyNotificationPrefs.mockImplementation(async (prefs: object) => prefs)
@@ -322,5 +335,54 @@ describe('the page itself', () => {
   it('has one page title', async () => {
     open()
     expect(await screen.findByRole('heading', { level: 1, name: 'Profilim' })).toBeInTheDocument()
+  })
+})
+
+describe('2 adımlı giriş', () => {
+  const phone = { id: 'f1', addedAt: '2026-12-01T10:00:00Z' }
+  it('is only for admins', async () => {
+    open(['resident'])
+    await screen.findByLabelText(/Ad soyad/)
+    expect(screen.queryByText('2 adımlı giriş')).not.toBeInTheDocument()
+    expect(step.fetchDevices).not.toHaveBeenCalled()
+  })
+
+  it('shows the picture and the key, and is on only after a right code', async () => {
+    step.startDevice.mockResolvedValue({ id: 'f1', qr: 'data:image/svg+xml;utf-8,<svg/>', secret: 'ABCDEF' })
+    step.confirmDevice.mockResolvedValueOnce({ ok: false, reason: 'wrong-code' }).mockResolvedValueOnce({ ok: true })
+    const user = userEvent.setup()
+    open(['admin'])
+    expect(await screen.findByText('2 adımlı giriş kapalı')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '2 adımlı girişi aç' }))
+    expect(await screen.findByRole('img', { name: /QR kodu/ })).toHaveAttribute('src', expect.stringContaining('data:image/svg'))
+    expect(screen.getByText('ABCDEF')).toBeInTheDocument()
+    await user.type(screen.getByLabelText(/6 haneli kod/), '111111')
+    await user.click(screen.getByRole('button', { name: 'Onayla ve aç' }))
+    expect(await screen.findByText(/Kod hatalı/)).toBeInTheDocument()
+    expect(screen.getByText('2 adımlı giriş kapalı')).toBeInTheDocument()
+    step.fetchDevices.mockResolvedValue([phone])
+    await user.type(screen.getByLabelText(/6 haneli kod/), '222222')
+    await user.click(screen.getByRole('button', { name: 'Onayla ve aç' }))
+    expect(await screen.findByText('2 adımlı giriş açık')).toBeInTheDocument()
+    expect(step.confirmDevice).toHaveBeenLastCalledWith('f1', '222222')
+    expect(screen.getByText(/İkinci bir cihaz da ekleyin/)).toBeInTheDocument()
+  })
+
+  it('removes a phone only with the right password, and says that the last one switches it off', async () => {
+    step.fetchDevices.mockResolvedValue([phone])
+    step.removeDevice.mockResolvedValue({ ok: true })
+    authApi.checkPassword.mockResolvedValueOnce({ ok: false, reason: 'invalid-credentials' }).mockResolvedValueOnce({ ok: true })
+    const user = userEvent.setup()
+    open(['admin'])
+    await user.click(await screen.findByRole('button', { name: 'Cihaz 1 kaldır' }))
+    const dialog = await screen.findByRole('dialog', { name: '2 adımlı giriş kapatılsın mı?' })
+    await user.type(within(dialog).getByLabelText(/Şifreniz/), 'yanlis')
+    await user.click(within(dialog).getByRole('button', { name: 'Kapat' }))
+    expect(await within(dialog).findByText('Şifre hatalı.')).toBeInTheDocument()
+    expect(step.removeDevice).not.toHaveBeenCalled()
+    step.fetchDevices.mockResolvedValue([])
+    await user.click(within(dialog).getByRole('button', { name: 'Kapat' }))
+    expect(await screen.findByText('2 adımlı giriş kapalı')).toBeInTheDocument()
+    expect(step.removeDevice).toHaveBeenCalledWith('f1')
   })
 })

@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   configured: true,
   session: null as unknown,
   tables: {} as Record<string, unknown>,
+  step: null as unknown,
 }))
 
 vi.mock('@/lib/supabase', () => ({
@@ -39,6 +40,7 @@ vi.mock('@/lib/supabase', () => ({
       ? {
           auth: { getSession: async () => ({ data: { session: mocks.session }, error: null }), signOut: async () => ({ error: null }) },
           from: (table: string) => chain(mocks.tables[table]),
+          rpc: (name: string) => chain(name === 'my_second_step' ? mocks.step : null),
         }
       : null
   },
@@ -50,6 +52,7 @@ const ok = (data: unknown) => ({ data, error: null })
 beforeEach(() => {
   mocks.configured = true
   mocks.session = session
+  mocks.step = { data: 'off', error: null }
   mocks.tables = {
     site_members: ok([]),
     company_owners: ok([]),
@@ -72,6 +75,18 @@ describe('loadAuthState', () => {
   it('gives the admin role for an admin membership', async () => {
     mocks.tables.site_members = ok([{ role: 'admin' }])
     expect(await loadAuthState()).toMatchObject({ status: 'signed-in', roles: ['admin'], active: true })
+  })
+
+  it('says whether the code of two-step login is missing, and takes an unknown answer as missing', async () => {
+    mocks.tables.site_members = ok([{ role: 'admin' }])
+    for (const step of ['off', 'needed', 'done']) {
+      mocks.step = ok(step)
+      expect(await loadAuthState()).toMatchObject({ roles: ['admin'], secondStep: step })
+    }
+    mocks.step = ok('something new')
+    expect(await loadAuthState()).toMatchObject({ secondStep: 'needed' })
+    mocks.step = { data: null, error: new Error('boom') }
+    await expect(loadAuthState()).rejects.toThrow('boom')
   })
 
   it('gives the admin role to a company owner who has no site yet', async () => {

@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AUTH_QUERY_KEY } from '@/lib/auth'
+import { RequireRole } from '@/lib/auth-guard'
 import { anonymousState, renderRoutes, signedInState } from '@/test/render'
 import { Login } from './Login'
 
@@ -13,7 +14,9 @@ const mocks = vi.hoisted(() => ({
     getSession: vi.fn(),
   },
   loadAuthState: vi.fn(),
+  enterCode: vi.fn(),
 }))
+vi.mock('./second-step', () => ({ enterCode: mocks.enterCode }))
 
 vi.mock('@/lib/supabase', () => ({
   get supabase() {
@@ -138,6 +141,50 @@ describe('Login page', () => {
   it('links to "Şifremi unuttum"', () => {
     renderRoutes(routes, { path: '/giris', authState: anonymousState })
     expect(screen.getByRole('link', { name: 'Şifremi unuttum' })).toHaveAttribute('href', '/sifremi-unuttum')
+  })
+
+  describe('two-step login', () => {
+    const needed = () => signedInState(['admin'], 'sahip@ornek.com', true, 'needed')
+    beforeEach(() => mocks.enterCode.mockReset())
+
+    it('asks for the code after the password, and opens the panel only when the code is right', async () => {
+      mocks.loadAuthState.mockResolvedValueOnce(needed())
+      const user = userEvent.setup()
+      const { router } = renderRoutes(routes, { path: '/giris', authState: anonymousState })
+      await fillAndSubmit(user)
+      const field = await screen.findByLabelText(/6 haneli kod/)
+      expect(router.state.location.pathname).toBe('/giris')
+      expect(screen.getByText('sahip@ornek.com')).toBeInTheDocument()
+
+      mocks.enterCode.mockResolvedValueOnce({ ok: false, reason: 'wrong-code' })
+      await user.type(field, '12a3 456') // only the digits count
+      await user.click(screen.getByRole('button', { name: 'Devam et' }))
+      expect(await screen.findByText(/Kod hatalı/)).toBeInTheDocument()
+      expect(mocks.enterCode).toHaveBeenCalledWith('123456')
+      expect(router.state.location.pathname).toBe('/giris')
+      expect(screen.getByLabelText(/6 haneli kod/)).toHaveValue('')
+
+      mocks.enterCode.mockResolvedValueOnce({ ok: true })
+      mocks.loadAuthState.mockResolvedValueOnce(signedInState(['admin'], 'sahip@ornek.com', true, 'done'))
+      await user.type(screen.getByLabelText(/6 haneli kod/), '654321')
+      await user.click(screen.getByRole('button', { name: 'Devam et' }))
+      await waitFor(() => expect(router.state.location.pathname).toBe('/yonetim'))
+    })
+
+    it('a page of the panel sends the person back to the code', async () => {
+      const guarded = [routes[0], { path: '/yonetim', element: <RequireRole role="admin"><p>YÖNETİM</p></RequireRole> }]
+      const { router } = renderRoutes(guarded, { path: '/yonetim', authState: needed() })
+      expect(await screen.findByLabelText(/6 haneli kod/)).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe('/giris')
+      expect(screen.queryByText('YÖNETİM')).not.toBeInTheDocument()
+    })
+
+    it('can leave instead (lost phone, wrong account)', async () => {
+      const user = userEvent.setup()
+      renderRoutes(routes, { path: '/giris', authState: needed() })
+      await user.click(await screen.findByRole('button', { name: 'Çıkış yap' }))
+      expect(await screen.findByRole('button', { name: 'Giriş yap' })).toBeInTheDocument()
+    })
   })
 
   it('forwards someone who is already signed in', async () => {

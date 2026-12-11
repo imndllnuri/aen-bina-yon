@@ -61,6 +61,7 @@ use the **local** database unless you add `--remote`.
 | `supabase/migrations/0022_performance.sql` | speed: the charges and payments read rules check the admin's units once per query (`private.my_admin_unit_ids`), not per row; `charge_status` partitions its running balance by site, block and unit so a site filter runs first (same numbers, `security_invoker` kept); index on `charges.charge_type_id`. Measured on 18 000 charges / 15 000 payments: payments 436 -> 45 ms, charges 544 -> 68 ms, charge status 915 -> 159 ms |
 | `supabase/migrations/0023_report_unit_filter.sql` | reports for chosen blocks / flats: `report_collections`, `report_collections_summary` and `report_monthly` take an optional `p_units uuid[]` (null = the whole site, as before); `report_collections` also returns unit_id, block_name and door_no |
 | `supabase/migrations/0024_reminders.sql` | reminders on the bell (and by e-mail): `payment_due` (3 days before, once per charge), `payment_overdue` (weekly), `admin_overdue` (weekly per site), `contract_ending` (30 days before) from the daily `private.run_reminders()` (pg_cron 09:00 Istanbul); `send_payment_reminders(site, units, dry_run)` for the admin's button (at most once per unit and day). Amounts are per person (`profile_sees_charge`); `email_source_ok` knows the new keys, so an e-mail is dropped once the debt is paid |
+| `supabase/migrations/0025_second_step.sql` | two-step login for admins: a person who switched it on is an admin only with a login that had the code too (`private.second_step_ok()` inside the five functions that decide who is an admin); `my_second_step()` tells the pages (see "Two-step login" below) |
 | `supabase/functions/invite-resident/` | Edge Function: an admin invites a resident and gets a one-time link (see below) |
 | `supabase/seed.sql` | Demo site: 2 blocks, 16 units (local `db reset` only) |
 | `supabase/tests/database/` | pgTAP tests: who can see and change what (RLS) |
@@ -97,7 +98,7 @@ alone, but the generated local defaults would turn hosted MFA and e-mail protect
 ### Hosted project status
 
 - Project `aen-bina-yonetimi` (ref `dogcevoorjlgbmykaqdy`, region eu-west-2). Signups are **off**
-  (invite-only). Migrations `0001` to `0024` and the demo data are applied (the audit log starts empty on the day 0009 was applied), and the
+  (invite-only). Migrations `0001` to `0025` and the demo data are applied (the audit log starts empty on the day 0009 was applied), and the
   `invite-resident` function is deployed.
 - The first admin is made by hand: create a user in the dashboard (Authentication → Users → Add
   user), then run this in the SQL Editor (demo site id from `seed.sql`):
@@ -599,6 +600,25 @@ curl -s -X POST http://127.0.0.1:54321/auth/v1/admin/generate_link \
 ```
 
 Only `http://localhost:5173/**` and the Pages URL are allowed as redirect addresses.
+
+### Two-step login for admins (migration 0025)
+
+Profilim > **2 adımlı giriş**: an admin scans a QR code with an authenticator app (TOTP; Supabase Auth keeps the secret) and proves it with
+one code. From then on the login asks for the 6-digit code after the password. It is the admin's own choice and never required; a strip on the admin pages
+offers it while it is off, and "Gösterme" hides the strip for good.
+
+- **The database enforces it, not the page.** A login token says how strong the login was (`aal1` password, `aal2` password + code). With
+  two-step login on, an `aal1` token is no admin: no tables, reports, payments or files. What the person sees as a resident of their own flat
+  does not change. `invite-resident` works with the secret key, so it asks `my_second_step()` as the caller.
+- **A new function that reads `site_members` or `company_owners` itself** must ask `private.second_step_ok()` too (test 25 checks this).
+- **"Şifremi unuttum" is only one step:** the code comes before the new password. Changing the password on the Profile page checks the old one
+  with a throw-away client (`checkPassword`), because a normal login would replace the strong session by a weak one.
+- **Removing a phone asks for the password.** A second phone can be added, and should be: Supabase has no recovery codes.
+- **Lost phone and no second one:** be sure who is asking (call them), then in the SQL Editor:
+  ```sql
+  delete from auth.mfa_factors where user_id = (select id from auth.users where email = '<e-mail of the admin>');
+  ```
+- **Order of a release:** the migration first, then the function, then the website (the pages call `my_second_step()` at login).
 
 ## Company owner and sites (migration 0015)
 

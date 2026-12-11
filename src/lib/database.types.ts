@@ -1012,6 +1012,9 @@ isOneToOne: false
 "mark_announcement_read":
 { Args: { "p_announcement": string }; Returns: undefined
                            },
+"my_second_step":
+{ Args: never; Returns: string
+                           },
 "pay_charges_mock":
 { Args: { "p_charge_ids": (string)[],"p_expected_total_kurus": number,"p_installments": number,"p_request_id": string }; Returns: string
                            },

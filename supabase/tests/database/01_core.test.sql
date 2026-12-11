@@ -35,7 +35,7 @@ select is((select coalesce(array_agg(p.proname::text order by p.proname), array[
            join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'),
   array['accept_kvkk', 'add_request_comment', 'add_site_admin', 'announcement_report', 'announcement_target', 'apply_late_fees', 'approve_transfer_notice', 'cancel_request', 'cancel_transfer_notice', 'create_charge_batch', 'create_request', 'dashboard_kpis',
         'delete_announcement', 'delete_charge_batch', 'delete_charge_type', 'email_check_token', 'email_claim_batch', 'email_finish', 'generate_recurring_batch', 'get_bank_accounts', 'get_email_status', 'get_receipt', 'list_announcements', 'list_site_admins',
-        'mark_announcement_read', 'pay_charges_mock', 'preview_allocation', 'preview_announcement_audience', 'preview_charge_batch', 'preview_late_fees',
+        'mark_announcement_read', 'my_second_step', 'pay_charges_mock', 'preview_allocation', 'preview_announcement_audience', 'preview_charge_batch', 'preview_late_fees',
         'publish_announcement', 'quote_payment', 'rate_request', 'record_manual_payment', 'reject_transfer_notice', 'remove_site_admin', 'report_attendance', 'report_collections', 'report_collections_summary', 'report_debts', 'report_monthly', 'report_residents', 'request_phone_code', 'resend_announcement_unread',
         'save_announcement', 'save_bank_accounts', 'save_charge_type', 'save_company_settings', 'save_email_settings', 'save_my_notification_prefs', 'save_recurring_plan', 'send_payment_reminders', 'set_profile_active', 'set_recurring_plan_active', 'set_request_status', 'set_request_triage',
         'submit_transfer_notice', 'unpublish_announcement', 'update_request', 'verify_phone_code', 'void_charge', 'void_charge_batch', 'void_payment'],

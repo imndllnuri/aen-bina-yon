@@ -327,12 +327,10 @@ max_enrolled_factors = 10
 
 # Control MFA via App Authenticator (TOTP)
 [auth.mfa.totp]
-# Not managed from this file. The hosted project has TOTP MFA ON; declaring false here would
-# turn it OFF. The plan wants MFA for admins from Faz 2.
-# enroll_enabled = false
-# verify_enabled = false
+# Two-step login for admins (migration 0025). The hosted project has it ON too.
+enroll_enabled = true
+verify_enabled = true
 
-# Configure MFA via Phone Messaging
 [auth.mfa.phone]
 enroll_enabled = false
 verify_enabled = false

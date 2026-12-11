@@ -20,6 +20,7 @@ import { residentKeys, useUserId } from '@/features/resident/queries'
 import { useAuthState, type Role } from '@/lib/auth'
 import { formatDateTime } from '@/lib/format'
 import { changeMyPassword, saveMyContact, saveMyNotificationPrefs, signOutOtherSessions, type MyProfile } from './api'
+import { SecondStepCard } from './SecondStepCard'
 import { isOn, PREF_KEYS, PREF_LABEL, type PrefKey } from './lib/prefs'
 import { passwordChangeMessage, profileErrorMessage } from './lib/messages'
 import { contactSchema, passwordChangeSchema, type ContactValues, type PasswordChangeValues } from './lib/schemas'
@@ -277,6 +278,7 @@ export function ProfilePage() {
           <ContactCard key={`c-${profile.dataUpdatedAt}`} userId={userId} profile={profile.data} authEmail={session.session.user.email ?? ''} />
           <PrefsCard key={`p-${profile.dataUpdatedAt}`} profile={profile.data} />
           <PasswordCard authEmail={session.session.user.email ?? ''} />
+          {session.roles.includes('admin') && <SecondStepCard userId={userId} email={session.session.user.email ?? ''} />}
           <AccountCard userId={userId} roles={session.roles} profile={profile.data} />
         </>
       )}

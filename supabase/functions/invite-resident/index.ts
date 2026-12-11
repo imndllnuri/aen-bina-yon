@@ -283,6 +283,10 @@ const handler = withSupabase({ auth: 'user', cors: 'disabled' }, async (req, ctx
   try {
     const admin = ctx.supabaseAdmin as Admin
     const user = ctx.supabase as Admin // acts as the caller: row security and auth.uid() are the caller's
+    // The admin checks below run with the secret key, so the database cannot see how strong the CALLER's login is. Ask it as the caller.
+    const step = await user.rpc('my_second_step')
+    if (step.error) return fail('failed')
+    if (step.data !== 'off' && step.data !== 'done') return fail('second_step_needed')
     switch (parsed.value.action) {
       case 'invite':
         return await invite(admin, callerId, parsed.value, redirectTo)

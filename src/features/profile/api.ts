@@ -1,4 +1,4 @@
-import { classifyAuthError, signInWithPassword, updatePassword } from '@/features/auth/auth-api'
+import { checkPassword, classifyAuthError, updatePassword } from '@/features/auth/auth-api'
 import { supabase } from '@/lib/supabase'
 import { readPrefs, type Prefs } from './lib/prefs'
 import type { ContactValues } from './lib/schemas'
@@ -59,14 +59,14 @@ export type PasswordChangeResult = { ok: true; othersClosed: boolean } | { ok: f
 
 /**
  * Changes the password of the signed-in person.
- * 1. The CURRENT password is checked by logging in with it (a stolen, unlocked browser cannot change the password
+ * 1. The CURRENT password is checked by a login that is thrown away (a stolen, unlocked browser cannot change the password
  *    without knowing it). A wrong one is reported as "wrong-current", not as a wrong login.
  * 2. The new password is saved.
  * 3. Every OTHER session of this person is closed, so a device that was lost or shared stops working. If that last
  *    step fails the password HAS changed: the answer says so (othersClosed: false) and the page tells the person.
  */
 export async function changeMyPassword(email: string, current: string, next: string): Promise<PasswordChangeResult> {
-  const check = await signInWithPassword(email, current)
+  const check = await checkPassword(email, current)
   if (!check.ok) return { ok: false, reason: check.reason === 'invalid-credentials' ? 'wrong-current' : check.reason }
   const saved = await updatePassword(next)
   if (!saved.ok) return saved
