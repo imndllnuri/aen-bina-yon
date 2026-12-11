@@ -3,14 +3,15 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { todayIstanbul } from '@/lib/format'
 import { renderRoutes, signedInState } from '@/test/render'
-import type { BlockRow, OwnerContact, ResidentRow, UnitRow } from './api'
+import type { BlockRow, OwnerContact, ResidentDetails, ResidentRow, UnitRow } from './api'
+import type { ResidentSearch } from './lib/resident-search'
 import { ResidentsPage } from './ResidentsPage'
 
 const api = vi.hoisted(() => ({
   fetchAdminSites: vi.fn(),
   fetchBlocks: vi.fn(),
   fetchUnits: vi.fn(),
-  fetchResidents: vi.fn(),
+  searchResidents: vi.fn(),
   updateProfileContact: vi.fn(),
   updateResidencyStart: vi.fn(),
   endResidency: vi.fn(),
@@ -20,10 +21,10 @@ const api = vi.hoisted(() => ({
   requestSignInLink: vi.fn(),
   fetchOwnerContacts: vi.fn(),
   saveOwnerContact: vi.fn(),
-  fetchBusinesses: vi.fn(),
-  fetchNationalIds: vi.fn(),
   saveNationalId: vi.fn(),
 }))
+// What the database holds in a test; searchResidents answers from it.
+const db = vi.hoisted(() => ({ fetchResidents: vi.fn(), fetchBusinesses: vi.fn(), fetchNationalIds: vi.fn() }))
 vi.mock('./api', async (importOriginal) => ({ ...(await importOriginal<typeof import('./api')>()), ...api }))
 const phoneApi = vi.hoisted(() => ({ requestPhoneCode: vi.fn(), verifyPhoneCode: vi.fn() }))
 vi.mock('@/features/phone/api', () => phoneApi)
@@ -48,77 +49,129 @@ const inactive = row({ residencyId: 'r3', profileId: 'p3', fullName: 'Kapalı Ha
 const past = row({ residencyId: 'r4', profileId: 'p4', fullName: 'Eski Sakin', email: 'eski@ornek.com', endDate: '2021-06-30', startDate: '2019-01-01' })
 
 beforeEach(() => {
-  for (const fn of Object.values(api)) fn.mockReset()
+  for (const fn of [...Object.values(api), ...Object.values(db)]) fn.mockReset()
+  api.searchResidents.mockImplementation(async (search: ResidentSearch) => {
+    const all: ResidentRow[] = await db.fetchResidents()
+    const allUnits: UnitRow[] = await api.fetchUnits()
+    const contacts: Map<string, OwnerContact> = await api.fetchOwnerContacts()
+    const isCurrent = (r: ResidentRow) => r.startDate <= today && (r.endDate === null || r.endDate > today)
+    const rows = all
+      .filter((r) => search.state === 'all' || isCurrent(r) === (search.state === 'current'))
+      .filter((r) => (r.fullName ?? '').toLocaleLowerCase('tr').includes(search.text.toLocaleLowerCase('tr')) && (search.doorNo === '' || r.doorNo === search.doorNo))
+      .map(
+        (r): ResidentDetails => ({
+          ...r, siteId: 's1', siteName: 'Demo Sitesi', unitType: allUnits.find((u) => u.id === r.unitId)?.type ?? 'konut', unitResidencies: [], ownerContact: contacts.get(r.unitId),
+          businessName: null, nationalId: null, residencyCount: all.filter((x) => x.profileId === r.profileId).length,
+        }),
+      )
+    const businesses = await db.fetchBusinesses()
+    const ids = await db.fetchNationalIds()
+    for (const r of rows) Object.assign(r, { businessName: businesses.get(r.unitId)?.business_name ?? null, nationalId: ids.get(r.profileId) ?? null })
+    return { rows: rows.slice(0, search.limit), more: rows.length > search.limit }
+  })
   api.fetchAdminSites.mockResolvedValue([{ id: 's1', name: 'Demo Sitesi', companyId: 'c1' }])
   api.fetchBlocks.mockResolvedValue([block])
   api.fetchUnits.mockResolvedValue(units)
-  api.fetchResidents.mockResolvedValue([active, pending, inactive, past])
+  db.fetchResidents.mockResolvedValue([active, pending, inactive, past])
   api.fetchOwnerContacts.mockResolvedValue(new Map<string, OwnerContact>())
-  api.fetchBusinesses.mockResolvedValue(new Map())
-  api.fetchNationalIds.mockResolvedValue(new Map<string, string>())
+  db.fetchBusinesses.mockResolvedValue(new Map())
+  db.fetchNationalIds.mockResolvedValue(new Map<string, string>())
   for (const fn of [api.updateProfileContact, api.updateResidencyStart, api.endResidency, api.deleteResidency, api.setProfileActive, api.saveOwnerContact, api.saveNationalId]) fn.mockResolvedValue(undefined)
 })
 
-const open = () => renderRoutes(routes, { path: '/yonetim/sakinler', authState: signedInState(['admin']) })
+const openPage = () => renderRoutes(routes, { path: '/yonetim/sakinler', authState: signedInState(['admin']) })
+/** Opens the page and asks for everybody of A Blok (nothing is listed before a search). */
+const open = async () => {
+  openPage()
+  const select = await screen.findByRole('combobox', { name: 'Building (blok)' })
+  await within(select).findByRole('option', { name: 'A Blok' })
+  await userEvent.selectOptions(select, 'b1')
+}
 const rowOf = async (name: string) => (await screen.findByText(name)).closest('tr') as HTMLElement
 
 describe('Residents page: the list', () => {
   it('shows current residents with a status for each (Active, Invite pending, Inactive) and hides past ones', async () => {
-    open()
+    await open()
     expect(within(await rowOf('Ayşe Kaya')).getByText('Active')).toBeInTheDocument()
     expect(within(await rowOf('Bekleyen Bey')).getByText('Invite pending')).toBeInTheDocument()
     expect(within(await rowOf('Kapalı Hanım')).getByText('Inactive')).toBeInTheDocument()
     expect(screen.queryByText('Eski Sakin')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Current (3)' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Past (1)' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'All (4)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Current' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('3 records found.')).toBeInTheDocument()
     expect(within(await rowOf('Ayşe Kaya')).getByText('Owner')).toBeInTheDocument()
     expect(within(await rowOf('Kapalı Hanım')).getByText('Tenant')).toBeInTheDocument()
   })
 
   it('shows the move-in date as GG.AA.YYYY and the range for people who left', async () => {
     const user = userEvent.setup()
-    open()
+    await open()
     expect(within(await rowOf('Ayşe Kaya')).getByText('01.01.2020')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Past (1)' }))
+    await user.click(screen.getByRole('button', { name: 'Past' }))
     expect(within(await rowOf('Eski Sakin')).getByText('01.01.2019 – 30.06.2021')).toBeInTheDocument()
     expect(screen.queryByText('Ayşe Kaya')).not.toBeInTheDocument()
   })
 
-  it('searches by name, e-mail or unit', async () => {
+  it('lists nobody and asks nothing until the search says who or which flat', async () => {
     const user = userEvent.setup()
-    open()
-    await screen.findByText('Ayşe Kaya')
-    await user.type(screen.getByRole('searchbox', { name: 'Search residents' }), 'bekleyen')
+    openPage()
+    expect(await screen.findByText(/Write a name \(at least 2 letters\)/)).toBeInTheDocument()
+    await user.type(screen.getByRole('searchbox', { name: 'Name, e-mail or phone' }), 'b')
+    await new Promise((done) => setTimeout(done, 400)) // longer than the typing pause
+    expect(api.searchResidents).not.toHaveBeenCalled()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    await user.type(screen.getByRole('searchbox', { name: 'Name, e-mail or phone' }), 'ekleyen')
+    expect(await screen.findByText('Bekleyen Bey')).toBeInTheDocument()
     expect(screen.queryByText('Ayşe Kaya')).not.toBeInTheDocument()
-    expect(screen.getByText('Bekleyen Bey')).toBeInTheDocument()
-    await user.clear(screen.getByRole('searchbox', { name: 'Search residents' }))
-    await user.type(screen.getByRole('searchbox', { name: 'Search residents' }), 'a blok 2')
-    expect(screen.getByText('Bekleyen Bey')).toBeInTheDocument()
-    expect(screen.queryByText('Kapalı Hanım')).not.toBeInTheDocument() // lives in door 1
-    await user.clear(screen.getByRole('searchbox', { name: 'Search residents' }))
-    await user.type(screen.getByRole('searchbox', { name: 'Search residents' }), 'zzzz')
-    expect(await screen.findByText('Nobody matches this filter.')).toBeInTheDocument()
+    expect(api.searchResidents).toHaveBeenCalledTimes(1) // once for the word, not once per letter
+  })
+
+  it('finds by flat number, and says when nobody matches', async () => {
+    const user = userEvent.setup()
+    openPage()
+    await user.type(await screen.findByRole('textbox', { name: 'Flat number' }), '2')
+    expect(await screen.findByText('Bekleyen Bey')).toBeInTheDocument()
+    expect(screen.queryByText('Ayşe Kaya')).not.toBeInTheDocument()
+    await user.type(screen.getByRole('textbox', { name: 'Flat number' }), '9')
+    expect(await screen.findByText('Nobody matches this search.')).toBeInTheDocument()
+  })
+
+  it('with several sites: searches all of them, or one site and then its buildings', async () => {
+    api.fetchAdminSites.mockResolvedValue([{ id: 's1', name: 'Demo Sitesi', companyId: 'c1' }, { id: 's2', name: 'Lale', companyId: 'c1' }])
+    const user = userEvent.setup()
+    openPage()
+    expect(await screen.findByRole('combobox', { name: 'Building (blok)' })).toBeDisabled()
+    await user.type(screen.getByRole('searchbox', { name: 'Name, e-mail or phone' }), 'kaya')
+    expect(within(await rowOf('Ayşe Kaya')).getByText('Demo Sitesi')).toBeInTheDocument() // the row says which site
+    expect(api.searchResidents).toHaveBeenLastCalledWith(expect.objectContaining({ siteIds: ['s1', 's2'], text: 'kaya', blockId: null }))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Site' }), 's2')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Building (blok)' }), await screen.findByRole('option', { name: 'A Blok' }))
+    await waitFor(() => expect(api.searchResidents).toHaveBeenLastCalledWith(expect.objectContaining({ siteIds: ['s2'], blockId: 'b1' })))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Site' }), '') // a building of one site means nothing in all sites
+    expect(screen.getByRole('combobox', { name: 'Building (blok)' })).toHaveValue('')
+    expect(screen.getByRole('combobox', { name: 'Building (blok)' })).toBeDisabled()
+  })
+
+  it('shows 50 records first and more on request', async () => {
+    db.fetchResidents.mockResolvedValue(Array.from({ length: 60 }, (_, i) => row({ residencyId: `r${i}`, profileId: `p${i}`, fullName: `Kişi ${i}` })))
+    const user = userEvent.setup()
+    await open()
+    expect(await screen.findByText('The first 50 records are shown.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Show more' }))
+    expect(await screen.findByText('60 records found.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument()
   })
 
   it('guides the first step when there are no units yet', async () => {
     api.fetchUnits.mockResolvedValue([])
-    api.fetchResidents.mockResolvedValue([])
-    open()
+    db.fetchResidents.mockResolvedValue([])
+    openPage()
     expect(await screen.findByText(/Add flats on the Units page first/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Add and invite a resident/ })).toBeDisabled()
   })
 
-  it('tells the person when there are no residents yet', async () => {
-    api.fetchResidents.mockResolvedValue([])
-    open()
-    expect(await screen.findByText(/No residents yet. Add the first person with “Add and invite a resident”/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Add and invite a resident/ })).toBeEnabled()
-  })
-
   it('offers "try again" when loading fails', async () => {
-    api.fetchResidents.mockRejectedValue(new Error('network'))
-    open()
+    db.fetchResidents.mockRejectedValue(new Error('network'))
+    await open()
     expect(await screen.findByText(/The residents could not be loaded right now/)).toBeInTheDocument()
   })
 })
@@ -142,7 +195,7 @@ describe('Residents page: invite', () => {
   it('sends the right request, then shows the one-time link with Copy and WhatsApp', async () => {
     api.inviteResident.mockResolvedValue({ ok: true, status: 'invited', profileId: 'p9', link: 'https://x.supabase.co/auth/v1/verify?token=abc' })
     const user = userEvent.setup()
-    open()
+    await open()
     await fillInvite(user)
 
     await waitFor(() => expect(api.inviteResident).toHaveBeenCalledTimes(1))
@@ -168,16 +221,16 @@ describe('Residents page: invite', () => {
   it('reloads the lists after an invite', async () => {
     api.inviteResident.mockResolvedValue({ ok: true, status: 'invited', profileId: 'p9', link: 'https://x.test/l' })
     const user = userEvent.setup()
-    open()
+    await open()
     await fillInvite(user)
     await screen.findByRole('dialog', { name: /The invite link is ready/ })
-    expect(api.fetchResidents).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(api.searchResidents).toHaveBeenCalledTimes(2))
   })
 
   it('does not keep the link anywhere once the dialog is closed', async () => {
     api.inviteResident.mockResolvedValue({ ok: true, status: 'invited', profileId: 'p9', link: 'https://x.test/secret-link' })
     const user = userEvent.setup()
-    open()
+    await open()
     await fillInvite(user)
     // the footer button (the corner X has the same name)
     await user.click((await screen.findAllByRole('button', { name: 'Close' }))[0])
@@ -188,12 +241,12 @@ describe('Residents page: invite', () => {
   it('links an existing active person WITHOUT a link dialog (no way to take over their account)', async () => {
     api.inviteResident.mockResolvedValue({ ok: true, status: 'linked', profileId: 'p1', link: null })
     const user = userEvent.setup()
-    open()
+    await open()
     await fillInvite(user)
     await waitFor(() => expect(api.inviteResident).toHaveBeenCalled())
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(screen.queryByRole('dialog', { name: /The invite link is ready/ })).not.toBeInTheDocument()
-    expect(api.fetchResidents).toHaveBeenCalledTimes(2) // the new residency is shown
+    await waitFor(() => expect(api.searchResidents).toHaveBeenCalledTimes(2)) // the new residency is shown
   })
 
   it.each([
@@ -206,7 +259,7 @@ describe('Residents page: invite', () => {
   ])('shows a clear message for %s and keeps the dialog open', async (code, message) => {
     api.inviteResident.mockResolvedValue({ ok: false, error: code })
     const user = userEvent.setup()
-    open()
+    await open()
     const dialog = await fillInvite(user)
     expect(await within(dialog).findByText(message)).toBeInTheDocument()
     expect(screen.getByRole('dialog', { name: /Add and invite a resident/ })).toBeInTheDocument()
@@ -214,7 +267,7 @@ describe('Residents page: invite', () => {
 
   it('checks the form before calling the server', async () => {
     const user = userEvent.setup()
-    open()
+    await open()
     await user.click(await screen.findByRole('button', { name: /Add and invite a resident/ }))
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: 'Add and invite' }))
@@ -225,12 +278,29 @@ describe('Residents page: invite', () => {
   })
 })
 
+describe('Residents page: invite with several sites', () => {
+  it('asks for the site, and a new site starts with no flat chosen and its own flats', async () => {
+    api.fetchAdminSites.mockResolvedValue([{ id: 's1', name: 'Demo Sitesi', companyId: 'c1' }, { id: 's2', name: 'Lale', companyId: 'c1' }])
+    api.fetchUnits.mockImplementation(async (site?: string) => (site === 's2' ? [{ ...units[0], id: 'u9', doorNo: '99' }] : units))
+    const user = userEvent.setup()
+    openPage()
+    await user.click(await screen.findByRole('button', { name: /Add and invite a resident/ }))
+    const dialog = await screen.findByRole('dialog')
+    await within(dialog).findByRole('option', { name: 'A Blok · 1' })
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: /^Flat/ }), 'u1')
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: /^Site/ }), 's2')
+    expect(await within(dialog).findByRole('option', { name: 'A Blok · 99' })).toBeInTheDocument()
+    expect(within(dialog).queryByRole('option', { name: 'A Blok · 1' })).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('combobox', { name: /^Flat/ })).toHaveValue('')
+  })
+})
+
 describe('Residents page: the flat owner of a tenant', () => {
   const saved: OwnerContact = { unitId: 'u1', fullName: 'Mehmet Owner', address: '5 Sea Road\nIzmir', phone: '0533 444 55 66', email: 'mehmet@example.com', nationalId: null }
 
   it('shows the owner name, address and contact next to a tenant', async () => {
     api.fetchOwnerContacts.mockResolvedValue(new Map([['u1', saved]]))
-    open()
+    await open()
     const tenantRow = await rowOf('Kapalı Hanım')
     expect(within(tenantRow).getByText('Mehmet Owner')).toBeInTheDocument()
     expect(within(tenantRow).getByText(/5 Sea Road/)).toBeInTheDocument()
@@ -241,7 +311,7 @@ describe('Residents page: the flat owner of a tenant', () => {
 
   it('says so when a tenant has no owner details yet, and lets the admin add them', async () => {
     const user = userEvent.setup()
-    open()
+    await open()
     const tenantRow = await rowOf('Kapalı Hanım')
     expect(within(tenantRow).getByText('Owner details missing')).toBeInTheDocument()
     expect(within(await rowOf('Ayşe Kaya')).queryByText('Owner details missing')).not.toBeInTheDocument() // an owner row
@@ -264,13 +334,13 @@ describe('Residents page: the flat owner of a tenant', () => {
     await waitFor(() =>
       expect(api.saveOwnerContact).toHaveBeenCalledWith('u1', { fullName: 'Mehmet Owner', address: '5 Sea Road, Izmir', phone: null, email: 'mehmet@example.com', nationalId: null }),
     )
-    await waitFor(() => expect(api.fetchOwnerContacts).toHaveBeenCalledTimes(2)) // the table is loaded again
+    await waitFor(() => expect(api.searchResidents).toHaveBeenCalledTimes(2)) // the table is loaded again
   })
 
   it('edits the saved owner details from the menu', async () => {
     api.fetchOwnerContacts.mockResolvedValue(new Map([['u1', saved]]))
     const user = userEvent.setup()
-    open()
+    await open()
     await user.click(await screen.findByRole('button', { name: 'Actions for Kapalı Hanım' }))
     await user.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Edit owner details' }))
     const dialog = await screen.findByRole('dialog')
@@ -280,7 +350,7 @@ describe('Residents page: the flat owner of a tenant', () => {
 
   it('asks for the owner only when the new person is a tenant', async () => {
     const user = userEvent.setup()
-    open()
+    await open()
     await user.click(await screen.findByRole('button', { name: /Add and invite a resident/ }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).queryByRole('group', { name: 'Flat owner' })).not.toBeInTheDocument()
@@ -295,7 +365,7 @@ describe('Residents page: the flat owner of a tenant', () => {
   it('saves the owner details first, then invites the tenant', async () => {
     api.inviteResident.mockResolvedValue({ ok: true, status: 'invited', profileId: 'p9', link: 'https://x.test/l' })
     const user = userEvent.setup()
-    open()
+    await open()
     await user.click(await screen.findByRole('button', { name: /Add and invite a resident/ }))
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByRole('textbox', { name: /Full name/ }), 'Yeni Kişi')
@@ -315,7 +385,7 @@ describe('Residents page: the flat owner of a tenant', () => {
   it('does not invite the tenant when the owner details cannot be saved', async () => {
     api.saveOwnerContact.mockRejectedValue({ code: '42501' })
     const user = userEvent.setup()
-    open()
+    await open()
     await user.click(await screen.findByRole('button', { name: /Add and invite a resident/ }))
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByRole('textbox', { name: /Full name/ }), 'Yeni Kişi')
@@ -337,7 +407,7 @@ describe('Residents page: the flat owner of a tenant', () => {
       { ...units[1], residencies: [{ id: 'r2', relation: 'owner', startDate: '2020-01-01', endDate: null, profileId: 'p2', fullName: 'Bekleyen Bey', email: 'bekleyen@ornek.com' }] },
     ])
     const user = userEvent.setup()
-    open()
+    await open()
     await user.click(await screen.findByRole('button', { name: /Add and invite a resident/ }))
     const dialog = await screen.findByRole('dialog')
     await user.selectOptions(within(dialog).getByRole('combobox', { name: /Relationship/ }), 'tenant')
@@ -356,20 +426,20 @@ describe('Residents page: the flat owner of a tenant', () => {
 
 describe('Residents page: national IDs and stores', () => {
   it('shows the national ID of a resident and of an owner contact only masked', async () => {
-    api.fetchNationalIds.mockResolvedValue(new Map([['p1', '12345678950']]))
+    db.fetchNationalIds.mockResolvedValue(new Map([['p1', '12345678950']]))
     api.fetchOwnerContacts.mockResolvedValue(
       new Map([['u1', { unitId: 'u1', fullName: 'Mehmet Owner', address: '5 Sea Road', phone: '0533 444 55 66', email: null, nationalId: '10000000146' }]]),
     )
-    open()
+    await open()
     expect(within(await rowOf('Ayşe Kaya')).getByText('ID: 123******50')).toBeInTheDocument()
     expect(within(await rowOf('Kapalı Hanım')).getByText('ID: 100******46')).toBeInTheDocument()
     expect(screen.queryByText('12345678950')).not.toBeInTheDocument()
   })
 
   it('edits the national ID of a resident (and an empty field removes it)', async () => {
-    api.fetchNationalIds.mockResolvedValue(new Map([['p1', '12345678950']]))
+    db.fetchNationalIds.mockResolvedValue(new Map([['p1', '12345678950']]))
     const user = userEvent.setup()
-    open()
+    await open()
     await user.click(await screen.findByRole('button', { name: 'Actions for Ayşe Kaya' }))
     await user.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Edit all details' }))
     const dialog = await screen.findByRole('dialog')
@@ -386,9 +456,9 @@ describe('Residents page: national IDs and stores', () => {
   })
 
   it('does not touch the national ID when it was not changed', async () => {
-    api.fetchNationalIds.mockResolvedValue(new Map([['p1', '12345678950']]))
+    db.fetchNationalIds.mockResolvedValue(new Map([['p1', '12345678950']]))
     const user = userEvent.setup()
-    open()
+    await open()
     await user.click(await screen.findByRole('button', { name: 'Actions for Ayşe Kaya' }))
     await user.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Edit all details' }))
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save' }))
@@ -399,7 +469,7 @@ describe('Residents page: national IDs and stores', () => {
   it('saves the national ID of a new resident after the invite (it needs their id)', async () => {
     api.inviteResident.mockResolvedValue({ ok: true, status: 'invited', profileId: 'p9', link: 'https://x.test/l' })
     const user = userEvent.setup()
-    open()
+    await open()
     await user.click(await screen.findByRole('button', { name: /Add and invite a resident/ }))
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByRole('textbox', { name: /Full name/ }), 'Yeni Kişi')
@@ -413,10 +483,10 @@ describe('Residents page: national IDs and stores', () => {
 
   it('marks a store unit, names its business, and asks for the STORE owner', async () => {
     api.fetchUnits.mockResolvedValue([units[0], { ...units[1], doorNo: 'S1', type: 'dukkan' }])
-    api.fetchResidents.mockResolvedValue([active, row({ residencyId: 'r9', profileId: 'p9', fullName: 'Shop Tenant', relation: 'tenant', unitId: 'u2', doorNo: 'S1' })])
-    api.fetchBusinesses.mockResolvedValue(new Map([['u2', { unitId: 'u2', business_name: 'Sea Market' }]]))
+    db.fetchResidents.mockResolvedValue([active, row({ residencyId: 'r9', profileId: 'p9', fullName: 'Shop Tenant', relation: 'tenant', unitId: 'u2', doorNo: 'S1' })])
+    db.fetchBusinesses.mockResolvedValue(new Map([['u2', { unitId: 'u2', business_name: 'Sea Market' }]]))
     const user = userEvent.setup()
-    open()
+    await open()
     const storeRow = await rowOf('Shop Tenant')
     expect(within(storeRow).getByText('Store')).toBeInTheDocument()
     expect(within(storeRow).getByText('Sea Market')).toBeInTheDocument()
@@ -434,7 +504,7 @@ describe('Residents page: national IDs and stores', () => {
 describe('Residents page: the full edit popup', () => {
   it('opens from the Edit button with every section', async () => {
     const user = userEvent.setup()
-    open()
+    await open()
     await user.click(await screen.findByRole('button', { name: 'Edit Kapalı Hanım' }))
     const dialog = await screen.findByRole('dialog', { name: 'Edit tenant: Kapalı Hanım' })
     expect(within(dialog).getByRole('group', { name: 'Personal details' })).toBeInTheDocument()
@@ -446,7 +516,7 @@ describe('Residents page: the full edit popup', () => {
 
   it('an owner has no owner section', async () => {
     const user = userEvent.setup()
-    open()
+    await open()
     await user.click(await screen.findByRole('button', { name: 'Edit Ayşe Kaya' }))
     const dialog = await screen.findByRole('dialog', { name: 'Edit owner: Ayşe Kaya' })
     expect(within(dialog).queryByRole('group', { name: 'Flat owner' })).not.toBeInTheDocument()
@@ -454,7 +524,7 @@ describe('Residents page: the full edit popup', () => {
 
   it('a tenant without owner details can still be saved; written owner details are checked and saved together', async () => {
     const user = userEvent.setup()
-    open()
+    await open()
     await user.click(await screen.findByRole('button', { name: 'Edit Kapalı Hanım' }))
     let dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
@@ -479,7 +549,7 @@ describe('Residents page: the full edit popup', () => {
     phoneApi.requestPhoneCode.mockResolvedValue({ ok: true, phone: '0532 111 22 33', expiresAt: 'x', demoCode: '123456' })
     phoneApi.verifyPhoneCode.mockResolvedValue({ ok: true, phone: '0532 111 22 33', verifiedAt: 'now' })
     const user = userEvent.setup()
-    open()
+    await open()
     await user.click(await screen.findByRole('button', { name: 'Edit Ayşe Kaya' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Not verified')).toBeInTheDocument()
@@ -493,8 +563,8 @@ describe('Residents page: the full edit popup', () => {
   })
 
   it('shows "Verified" next to a verified phone in the table', async () => {
-    api.fetchResidents.mockResolvedValue([row({ phoneVerifiedAt: '2026-12-01T10:00:00Z' })])
-    open()
+    db.fetchResidents.mockResolvedValue([row({ phoneVerifiedAt: '2026-12-01T10:00:00Z' })])
+    await open()
     expect(within(await rowOf('Ayşe Kaya')).getByText('Verified')).toBeInTheDocument()
   })
 })
@@ -507,7 +577,7 @@ describe('Residents page: actions on a resident', () => {
 
   it('offers a new sign-in link ONLY for someone who has not finished the invite page', async () => {
     const user = userEvent.setup()
-    open()
+    await open()
     const activeMenu = await openMenu(user, 'Ayşe Kaya')
     expect(within(activeMenu).queryByRole('menuitem', { name: 'Create sign-in link' })).not.toBeInTheDocument()
     await user.keyboard('{Escape}')
@@ -519,7 +589,7 @@ describe('Residents page: actions on a resident', () => {
   it('creates the link for a pending resident and shows it', async () => {
     api.requestSignInLink.mockResolvedValue({ ok: true, status: 'link', profileId: 'p2', link: 'https://x.test/fresh' })
     const user = userEvent.setup()
-    open()
+    await open()
     const menu = await openMenu(user, 'Bekleyen Bey')
     await user.click(within(menu).getByRole('menuitem', { name: 'Create sign-in link' }))
     expect(api.requestSignInLink).toHaveBeenCalledWith('p2')
@@ -529,7 +599,7 @@ describe('Residents page: actions on a resident', () => {
   it('stays calm when the server refuses a link (for example the person finished meanwhile)', async () => {
     api.requestSignInLink.mockResolvedValue({ ok: false, error: 'already_active' })
     const user = userEvent.setup()
-    open()
+    await open()
     const menu = await openMenu(user, 'Bekleyen Bey')
     await user.click(within(menu).getByRole('menuitem', { name: 'Create sign-in link' }))
     await waitFor(() => expect(api.requestSignInLink).toHaveBeenCalled())
@@ -538,7 +608,7 @@ describe('Residents page: actions on a resident', () => {
 
   it('marks a resident as moved out TODAY after a confirmation', async () => {
     const user = userEvent.setup()
-    open()
+    await open()
     const menu = await openMenu(user, 'Ayşe Kaya')
     await user.click(within(menu).getByRole('menuitem', { name: 'Mark as moved out' }))
     expect(await screen.findByText('Mark as moved out?')).toBeInTheDocument()
@@ -549,7 +619,7 @@ describe('Residents page: actions on a resident', () => {
 
   it('deactivates and reactivates accounts after a confirmation', async () => {
     const user = userEvent.setup()
-    open()
+    await open()
     let menu = await openMenu(user, 'Ayşe Kaya')
     await user.click(within(menu).getByRole('menuitem', { name: 'Deactivate account' }))
     await user.click(await screen.findByRole('button', { name: 'Deactivate' }))
@@ -565,7 +635,7 @@ describe('Residents page: actions on a resident', () => {
   it('shows the database refusal in the confirmation (for example "you cannot deactivate yourself")', async () => {
     api.setProfileActive.mockRejectedValue({ code: '42501' })
     const user = userEvent.setup()
-    open()
+    await open()
     const menu = await openMenu(user, 'Ayşe Kaya')
     await user.click(within(menu).getByRole('menuitem', { name: 'Deactivate account' }))
     await user.click(await screen.findByRole('button', { name: 'Deactivate' }))
@@ -579,9 +649,9 @@ describe('Residents page: actions on a resident', () => {
   ]
 
   it('removes a residency record only after a confirmation (when the person has another one)', async () => {
-    api.fetchResidents.mockResolvedValue(twoUnits)
+    db.fetchResidents.mockResolvedValue(twoUnits)
     const user = userEvent.setup()
-    open()
+    await open()
     await screen.findAllByText('Çift Daireli')
     await user.click((await screen.findAllByRole('button', { name: 'Actions for Çift Daireli' }))[0])
     await user.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: /Remove from flat/ }))
@@ -593,7 +663,7 @@ describe('Residents page: actions on a resident', () => {
 
   it('does NOT offer "Remove from flat" for a person\'s only residency (their e-mail could get stuck); "Moved out" is there instead', async () => {
     const user = userEvent.setup()
-    open()
+    await open()
     const menu = await openMenu(user, 'Ayşe Kaya')
     expect(within(menu).queryByRole('menuitem', { name: /Remove from flat/ })).not.toBeInTheDocument()
     expect(within(menu).getByRole('menuitem', { name: 'Mark as moved out' })).toBeInTheDocument()
@@ -601,7 +671,7 @@ describe('Residents page: actions on a resident', () => {
 
   it('edits name and phone (an empty phone becomes "no phone")', async () => {
     const user = userEvent.setup()
-    open()
+    await open()
     const menu = await openMenu(user, 'Ayşe Kaya')
     await user.click(within(menu).getByRole('menuitem', { name: 'Edit all details' }))
     const dialog = await screen.findByRole('dialog')
@@ -624,7 +694,7 @@ describe('Residents page: the move-in date (it decides what a tenant can see)', 
 
   it('explains the date when inviting', async () => {
     const user = userEvent.setup()
-    open()
+    await open()
     await screen.findByText('Ayşe Kaya')
     await user.click(screen.getByRole('button', { name: /Add and invite a resident/ }))
     const dialog = await screen.findByRole('dialog')
@@ -634,7 +704,7 @@ describe('Residents page: the move-in date (it decides what a tenant can see)', 
 
   it('lets the admin correct the move-in date', async () => {
     const user = userEvent.setup()
-    open()
+    await open()
     const menu = await openMenu(user, 'Ayşe Kaya')
     await user.click(within(menu).getByRole('menuitem', { name: 'Edit all details' }))
     const dialog = await screen.findByRole('dialog')
@@ -649,7 +719,7 @@ describe('Residents page: the move-in date (it decides what a tenant can see)', 
 
   it('does not touch the residency when the date was not changed', async () => {
     const user = userEvent.setup()
-    open()
+    await open()
     const menu = await openMenu(user, 'Ayşe Kaya')
     await user.click(within(menu).getByRole('menuitem', { name: 'Edit all details' }))
     const dialog = await screen.findByRole('dialog')
@@ -659,9 +729,9 @@ describe('Residents page: the move-in date (it decides what a tenant can see)', 
   })
 
   it('refuses a move-in date after the move-out date', async () => {
-    api.fetchResidents.mockResolvedValue([row({ endDate: '2099-12-31' })])
+    db.fetchResidents.mockResolvedValue([row({ endDate: '2099-12-31' })])
     const user = userEvent.setup()
-    open()
+    await open()
     const menu = await openMenu(user, 'Ayşe Kaya')
     await user.click(within(menu).getByRole('menuitem', { name: 'Edit all details' }))
     const dialog = await screen.findByRole('dialog')

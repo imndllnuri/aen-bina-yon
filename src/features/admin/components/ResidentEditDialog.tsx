@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { PhoneVerification } from '@/features/phone/components/PhoneVerification'
 import { formatDate, todayIstanbul } from '@/lib/format'
-import { saveNationalId, saveOwnerContact, updateProfileContact, updateResidencyStart, type OwnerContact, type ResidentRow, type UnitRow } from '../api'
+import { saveNationalId, saveOwnerContact, updateProfileContact, updateResidencyStart, type OwnerContact, type ResidentRow } from '../api'
 import { blankToNull, ownerPrefill, residentErrorMessage, toOwnerInput } from '../lib/residents'
 import { residentEditSchema, residentWithOwnerSchema, START_DATE_HINT, type ResidentFullEditValues } from '../lib/schemas'
 import { NationalIdField, OwnerContactFields } from './OwnerContactFields'
@@ -23,7 +23,7 @@ interface ResidentEditDialogProps {
   nationalId: string | null
   /** The saved owner details of the unit, its type facts and residents (for a tenant's owner section). */
   ownerContact?: OwnerContact
-  unit?: UnitRow
+  unit?: { residencies: Parameters<typeof ownerPrefill>[1] }
   isStore?: boolean
   businessName?: string | null
   onSaved: () => Promise<void>

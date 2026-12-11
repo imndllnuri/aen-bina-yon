@@ -39,20 +39,6 @@ export function canRequestLink(
   return residentStatus(person) === 'pending' && isCurrentResidency(person, today)
 }
 
-/** Text search over name, e-mail, phone and the unit ("A Blok 12"). */
-export function matchesQuery(
-  row: { fullName: string | null; email: string | null; phone: string | null; blockName: string; doorNo: string },
-  query: string,
-): boolean {
-  const needle = query.trim().toLocaleLowerCase('tr')
-  if (needle === '') return true
-  const haystack = [row.fullName, row.email, row.phone, row.blockName, row.doorNo, `${row.blockName} ${row.doorNo}`]
-    .filter(Boolean)
-    .join(' ')
-    .toLocaleLowerCase('tr')
-  return haystack.includes(needle)
-}
-
 // ---------------------------------------------------------------------------
 // Flat owner details (migration 0016)
 // ---------------------------------------------------------------------------

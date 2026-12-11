@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Loader2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { FormField } from '@/components/FormField'
 import { NativeSelect } from '@/components/NativeSelect'
@@ -21,8 +21,9 @@ import { todayIstanbul } from '@/lib/format'
 import { parseTryAmount } from '@/lib/money'
 import { kurusOf } from '../lib/charge-schemas'
 import { createRequestIds } from '@/lib/request-ids'
-import type { AdminSite } from '../api'
-import { useBlocks, useResidents, useUnits } from '../queries'
+import { useDebounced } from '@/lib/use-debounced'
+import type { AdminSite, ResidentHit } from '../api'
+import { useBlocks, usePayerSearch, useUnitPayers, useUnits } from '../queries'
 
 const METHODS: { value: ManualMethod; label: string }[] = [
   { value: 'cash', label: 'Nakit' },
@@ -30,23 +31,95 @@ const METHODS: { value: ManualMethod; label: string }[] = [
   { value: 'havale', label: 'Havale / EFT' },
 ]
 
-export function ManualPaymentDialog({ open, onOpenChange, site }: { open: boolean; onOpenChange: (open: boolean) => void; site: AdminSite }) {
+export function ManualPaymentDialog({ open, onOpenChange, site, sites }: { open: boolean; onOpenChange: (open: boolean) => void; site: AdminSite; sites: AdminSite[] }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92svh] overflow-y-auto sm:max-w-2xl">
         {/* The form only exists while the dialog is open, so it starts empty every time. */}
-        {open && <ManualPaymentForm site={site} onClose={() => onOpenChange(false)} />}
+        {open && <ManualPaymentForm site={site} sites={sites} onClose={() => onOpenChange(false)} />}
       </DialogContent>
     </Dialog>
   )
 }
 
-function ManualPaymentForm({ site, onClose }: { site: AdminSite; onClose: () => void }) {
+const PAYER_RESULTS = 20
+
+const relationLabel = (relation: 'owner' | 'tenant') => (relation === 'owner' ? 'Kat Maliki' : 'Kiracı')
+
+/** Find the payer by name in every site: choosing a person fills in the site, the block, the flat and the payer. */
+function PayerSearch({ siteIds, onPick }: { siteIds: string[]; onPick: (person: ResidentHit & { blockId: string }) => void }) {
+  const [text, setText] = useState('')
+  const settled = useDebounced(text.trim())
+  const result = usePayerSearch({ siteIds, text: settled, blockId: null, doorNo: '', limit: PAYER_RESULTS })
+  const typed = text.trim().length >= 2
+  const waiting = typed && (settled !== text.trim() || result.isPending)
+
+  return (
+    <div className="space-y-2">
+      <FormField id="manual-search" label="Kişi ara" hint="Ad, e-posta ya da telefon yazın; bütün siteleriniz aranır. İsterseniz daireyi aşağıdan kendiniz seçin.">
+        {(props) => (
+          <Input
+            {...props}
+            type="search"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            // Enter in this box must not send the payment form
+            onKeyDown={(event) => event.key === 'Enter' && event.preventDefault()}
+            placeholder="Örnek: Ayşe Yılmaz"
+            autoComplete="off"
+            className="h-10"
+          />
+        )}
+      </FormField>
+      {waiting && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Aranıyor…
+        </p>
+      )}
+      {typed && !waiting && result.isError && <FormError message="Arama şu anda yapılamadı. Lütfen tekrar deneyin ya da daireyi aşağıdan seçin." />}
+      {typed && !waiting && result.data && (
+        <>
+          {result.data.rows.length === 0 ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              Bu aramayla kimse bulunamadı.
+            </p>
+          ) : (
+            <ul aria-label="Bulunan kişiler" className="max-h-56 divide-y overflow-y-auto rounded-lg border">
+              {result.data.rows.map((person) => (
+                <li key={person.residencyId}>
+                  <button
+                    type="button"
+                    className="w-full px-3 py-2 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                    onClick={() => {
+                      onPick(person)
+                      setText('')
+                    }}
+                  >
+                    <span className="font-medium">{person.fullName ?? person.email ?? 'İsimsiz'}</span> ({relationLabel(person.relation)})
+                    <span className="block text-xs text-muted-foreground">
+                      {person.siteName} · {person.blockName} · Daire {person.doorNo}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {result.data.more && <p className="text-xs text-muted-foreground">İlk {PAYER_RESULTS} kişi gösteriliyor. Soyadını da yazarak aramayı daraltın.</p>}
+        </>
+      )}
+    </div>
+  )
+}
+
+function ManualPaymentForm({ site, sites, onClose }: { site: AdminSite; sites: AdminSite[]; onClose: () => void }) {
   const today = todayIstanbul()
   const schema = useMemo(() => manualPaymentSchema(today), [today])
-  const blocks = useBlocks(site.id)
-  const units = useUnits(site.id)
-  const residents = useResidents(site.id)
+  const [siteId, setSiteId] = useState(site.id)
+  const [chosenBlock, setChosenBlock] = useState('')
+  const [picked, setPicked] = useState<(ResidentHit & { blockId: string }) | null>(null)
+  const siteIds = useMemo(() => sites.map((s) => s.id), [sites])
+  const blocks = useBlocks(siteId)
+  const units = useUnits(siteId)
   const refresh = useRefreshTransfers()
   const [keyFor] = useState(() => createRequestIds())
   const [selection, setSelection] = useState<Selection>({ mode: 'fifo' })
@@ -64,22 +137,37 @@ function ManualPaymentForm({ site, onClose }: { site: AdminSite; onClose: () => 
   })
   // A different unit or payer means different open lines: start again from "oldest first".
   const resetSelection = () => setSelection({ mode: 'fifo' })
+  const clearUnit = () => {
+    setValue('unitId', '')
+    setValue('payer', '')
+    setPicked(null)
+    resetSelection()
+  }
 
   const [unitId, payer, amountText] = useWatch({ control, name: ['unitId', 'payer', 'amount'] })
-  const blockName = useMemo(() => new Map((blocks.data ?? []).map((b) => [b.id, b.name])), [blocks.data])
-  const sortedUnits = useMemo(
-    () =>
-      [...(units.data ?? [])]
-        .filter((u) => u.status !== 'archived')
-        .sort((a, b) => (blockName.get(a.blockId) ?? '').localeCompare(blockName.get(b.blockId) ?? '', 'tr') || a.doorNo.localeCompare(b.doorNo, 'tr', { numeric: true })),
-    [units.data, blockName],
-  )
-  // The people who live in the unit today (started, not moved out, account active).
-  const people = useMemo(
-    () =>
-      (residents.data ?? []).filter((r) => r.unitId === unitId && r.isActive && r.startDate <= today && (r.endDate === null || r.endDate > today)),
-    [residents.data, unitId, today],
-  )
+  // A building with one block has nothing to choose.
+  const blockId = chosenBlock !== '' ? chosenBlock : blocks.data?.length === 1 ? blocks.data[0].id : ''
+  // While the lists of another site load, the block and the flat of the picked person are there already.
+  const blockOptions = blocks.data ?? (picked ? [{ id: picked.blockId, name: picked.blockName }] : [])
+  const blockUnits = units.data
+    ? units.data.filter((u) => u.blockId === blockId && u.status !== 'archived')
+    : picked
+      ? [{ id: picked.unitId, doorNo: picked.doorNo }]
+      : []
+  const blockName = blockOptions.find((b) => b.id === blockId)?.name ?? ''
+
+  // The people who live in the unit today, asked for this unit only. The person picked in the search is there at once.
+  const payers = useUnitPayers(unitId)
+  const people = payers.data ?? (picked && picked.unitId === unitId ? [picked] : [])
+
+  const pick = (person: ResidentHit & { blockId: string }) => {
+    setSiteId(person.siteId)
+    setChosenBlock(person.blockId)
+    setPicked(person)
+    setValue('unitId', person.unitId, { shouldValidate: true })
+    setValue('payer', person.profileId, { shouldValidate: true })
+    resetSelection()
+  }
 
   const parsed = parseTryAmount(amountText)
   const amountKurus = parsed.ok && unitId !== '' && payer !== '' ? parsed.kurus : null
@@ -101,7 +189,9 @@ function ManualPaymentForm({ site, onClose }: { site: AdminSite; onClose: () => 
     try {
       await recordManualPayment({ ...request, requestId: keyFor(request) })
       await refresh()
-      toast.success('Ödeme kaydedildi. Makbuzu listeden indirebilirsiniz.')
+      // The list behind the window shows one site: say where the payment went when it is another one.
+      const other = siteId === site.id ? undefined : sites.find((s) => s.id === siteId)
+      toast.success(other ? `Ödeme kaydedildi (${other.name}). Makbuz o sitenin listesinde.` : 'Ödeme kaydedildi. Makbuzu listeden indirebilirsiniz.')
       onClose()
     } catch (caught) {
       setError(transferErrorMessage(caught))
@@ -117,41 +207,106 @@ function ManualPaymentForm({ site, onClose }: { site: AdminSite; onClose: () => 
         </DialogDescription>
       </DialogHeader>
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField id="manual-unit" label="Daire" required error={errors.unitId?.message}>
+        <PayerSearch siteIds={siteIds} onPick={pick} />
+        <div className={`grid gap-4 ${sites.length > 1 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+          {sites.length > 1 && (
+            <FormField id="manual-site" label="Site" required>
+              {(props) => (
+                <NativeSelect
+                  {...props}
+                  value={siteId}
+                  onChange={(event) => {
+                    setSiteId(event.target.value)
+                    setChosenBlock('')
+                    clearUnit()
+                  }}
+                >
+                  {sites.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </NativeSelect>
+              )}
+            </FormField>
+          )}
+          <FormField id="manual-block" label="Blok" required>
             {(props) => (
               <NativeSelect
                 {...props}
-                {...register('unitId', {
-                  onChange: () => {
-                    setValue('payer', '')
-                    resetSelection()
-                  },
-                })}
+                value={blockId}
+                onChange={(event) => {
+                  setChosenBlock(event.target.value)
+                  clearUnit()
+                }}
               >
-                <option value="">Daire seçin</option>
-                {sortedUnits.map((unit) => (
-                  <option key={unit.id} value={unit.id}>
-                    {blockName.get(unit.blockId)} · {unit.doorNo}
+                <option value="">Blok seçin</option>
+                {blockOptions.map((block) => (
+                  <option key={block.id} value={block.id}>
+                    {block.name}
                   </option>
                 ))}
               </NativeSelect>
             )}
           </FormField>
-          <FormField id="manual-payer" label="Ödeyen kişi" required error={errors.payer?.message} hint="Dairede oturan biri seçilirse makbuzu kendi sayfasında görür.">
+          <FormField id="manual-unit" label="Daire" required error={errors.unitId?.message}>
             {(props) => (
-              <NativeSelect {...props} {...register('payer', { onChange: resetSelection })} disabled={unitId === ''}>
-                <option value="">{unitId === '' ? 'Önce daire seçin' : 'Kişi seçin'}</option>
-                {people.map((person) => (
-                  <option key={person.profileId} value={person.profileId}>
-                    {person.fullName ?? person.email ?? 'İsimsiz'} ({person.relation === 'owner' ? 'Kat Maliki' : 'Kiracı'})
-                  </option>
-                ))}
-                <option value={PAYER_OTHER}>Başka biri (adını yazacağım)</option>
-              </NativeSelect>
+              <Controller
+                control={control}
+                name="unitId"
+                render={({ field }) => (
+                  <NativeSelect
+                    {...props}
+                    {...field}
+                    disabled={blockId === ''}
+                    onChange={(event) => {
+                      field.onChange(event)
+                      setValue('payer', '')
+                      setPicked(null)
+                      resetSelection()
+                    }}
+                  >
+                    <option value="">{blockId === '' ? 'Önce blok seçin' : 'Daire seçin'}</option>
+                    {blockUnits.map((unit) => (
+                      <option key={unit.id} value={unit.id}>
+                        {blockName} · {unit.doorNo}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                )}
+              />
             )}
           </FormField>
         </div>
+        {(blocks.isError || units.isError) && <FormError message="Bu sitenin daireleri yüklenemedi. Pencereyi kapatıp tekrar deneyin." />}
+        <FormField id="manual-payer" label="Ödeyen kişi" required error={errors.payer?.message} hint="Dairede oturan biri seçilirse makbuzu kendi sayfasında görür.">
+          {(props) => (
+            <Controller
+              control={control}
+              name="payer"
+              render={({ field }) => (
+                <NativeSelect
+                  {...props}
+                  {...field}
+                  disabled={unitId === ''}
+                  onChange={(event) => {
+                    field.onChange(event)
+                    resetSelection()
+                  }}
+                >
+                  <option value="">{unitId === '' ? 'Önce daire seçin' : 'Kişi seçin'}</option>
+                  {people.map((person) => (
+                    <option key={`${person.profileId}-${person.relation}`} value={person.profileId}>
+                      {person.fullName ?? person.email ?? 'İsimsiz'} ({relationLabel(person.relation)})
+                    </option>
+                  ))}
+                  <option value={PAYER_OTHER}>Başka biri (adını yazacağım)</option>
+                </NativeSelect>
+              )}
+            />
+          )}
+        </FormField>
+        {payers.isError && <FormError message="Bu dairede oturanlar yüklenemedi. “Başka biri” seçip adını yazabilirsiniz." />}
         {payer === PAYER_OTHER && (
           <FormField id="manual-payer-name" label="Ödeyen kişinin adı" required error={errors.payerName?.message}>
             {(props) => <Input {...props} {...register('payerName')} autoComplete="off" />}

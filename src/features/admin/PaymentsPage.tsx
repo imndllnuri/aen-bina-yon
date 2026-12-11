@@ -92,7 +92,7 @@ function PaymentsContent({ site, manualOpen, onManualOpenChange }: { site: Admin
 
   return (
     <>
-      <ManualPaymentDialog open={manualOpen} onOpenChange={onManualOpenChange} site={site} />
+      <ManualPaymentDialog open={manualOpen} onOpenChange={onManualOpenChange} site={site} sites={sites} />
       {controls}
       {payments.data.length > 0 && (
         <p role="status" className="text-sm text-muted-foreground">

@@ -1,7 +1,8 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
 import { useAuthState } from '@/lib/auth'
-import { fetchAdminPayments, fetchAdminSites, fetchBatches, fetchBlocks, fetchChargeTypes, fetchCharges, fetchBusinesses, fetchNationalIds, fetchSiteContracts, fetchOwnedCompanies, fetchOwnerContacts, fetchPlans, fetchResidents, fetchUnits, type ChargeFilters } from './api'
+import { fetchAdminPayments, fetchAdminSites, fetchBatches, fetchBlocks, fetchChargeTypes, fetchCharges, fetchBusinesses, fetchSiteContracts, fetchOwnedCompanies, fetchOwnerContacts, fetchPlans, fetchResidents, fetchUnitPayers, fetchUnits, searchPayers, searchResidents, type ChargeFilters } from './api'
+import { canSearch, type ResidentSearch } from './lib/resident-search'
 
 export const adminKeys = {
   sites: (userId: string) => ['admin', 'sites', userId] as const,
@@ -11,7 +12,9 @@ export const adminKeys = {
   residents: (siteId: string) => ['admin', 'residents', siteId] as const,
   ownerContacts: (siteId: string) => ['admin', 'owner-contacts', siteId] as const,
   businesses: (siteId: string) => ['admin', 'businesses', siteId] as const,
-  nationalIds: () => ['admin', 'national-ids'] as const,
+  residentSearch: (search?: ResidentSearch) => (search ? (['admin', 'resident-search', search] as const) : (['admin', 'resident-search'] as const)),
+  payerSearch: (search: Omit<ResidentSearch, 'state'>) => ['admin', 'payer-search', search] as const,
+  unitPayers: (unitId: string) => ['admin', 'unit-payers', unitId] as const,
   siteContracts: () => ['admin', 'site-contracts'] as const,
   chargeTypes: (companyId: string) => ['admin', 'charge-types', companyId] as const,
   // The site key alone is a prefix of every charges query, so invalidating it reloads them all.
@@ -78,13 +81,18 @@ export function useRefreshSites() {
     Promise.all([queryClient.invalidateQueries({ queryKey: ['admin', 'sites'] }), queryClient.invalidateQueries({ queryKey: adminKeys.siteContracts() })])
 }
 
-export const useBlocks = (siteId: string) => useQuery({ queryKey: adminKeys.blocks(siteId), queryFn: () => fetchBlocks(siteId) })
+export const useBlocks = (siteId: string) => useQuery({ queryKey: adminKeys.blocks(siteId), queryFn: () => fetchBlocks(siteId), enabled: siteId !== '' })
 export const useUnits = (siteId: string) => useQuery({ queryKey: adminKeys.units(siteId), queryFn: () => fetchUnits(siteId) })
 export const useResidents = (siteId: string) => useQuery({ queryKey: adminKeys.residents(siteId), queryFn: () => fetchResidents(siteId) })
 export const useOwnerContacts = (siteId: string) =>
   useQuery({ queryKey: adminKeys.ownerContacts(siteId), queryFn: () => fetchOwnerContacts(siteId) })
 export const useBusinesses = (siteId: string) => useQuery({ queryKey: adminKeys.businesses(siteId), queryFn: () => fetchBusinesses(siteId) })
-export const useNationalIds = () => useQuery({ queryKey: adminKeys.nationalIds(), queryFn: fetchNationalIds })
+/** People found by a search, in one site or in all of them. Asks nothing until the search says who or which flat. */
+export const useResidentSearch = (search: ResidentSearch) =>
+  useQuery({ queryKey: adminKeys.residentSearch(search), queryFn: () => searchResidents(search), enabled: search.siteIds.length > 0 && canSearch(search), placeholderData: keepPreviousData })
+export const usePayerSearch = (search: Omit<ResidentSearch, 'state'>) =>
+  useQuery({ queryKey: adminKeys.payerSearch(search), queryFn: () => searchPayers(search), enabled: search.siteIds.length > 0 && canSearch(search) })
+export const useUnitPayers = (unitId: string) => useQuery({ queryKey: adminKeys.unitPayers(unitId), queryFn: () => fetchUnitPayers(unitId), enabled: unitId !== '' })
 export const useSiteContracts = () => useQuery({ queryKey: adminKeys.siteContracts(), queryFn: fetchSiteContracts })
 
 /** After any change: reload what the pages show (units show residents, residents show units). */
@@ -97,9 +105,17 @@ export function useRefreshSite(siteId: string) {
       queryClient.invalidateQueries({ queryKey: adminKeys.residents(siteId) }),
       queryClient.invalidateQueries({ queryKey: adminKeys.ownerContacts(siteId) }),
       queryClient.invalidateQueries({ queryKey: adminKeys.businesses(siteId) }),
-      queryClient.invalidateQueries({ queryKey: adminKeys.nationalIds() }),
+      queryClient.invalidateQueries({ queryKey: adminKeys.residentSearch() }),
+      queryClient.invalidateQueries({ queryKey: ['admin', 'payer-search'] }),
+      queryClient.invalidateQueries({ queryKey: ['admin', 'unit-payers'] }),
     ])
   }, [queryClient, siteId])
+}
+
+/** The same for a page that works in every site at once: everything the admin pages hold is asked again when it is shown. */
+export function useRefreshAllSites() {
+  const queryClient = useQueryClient()
+  return useCallback(() => queryClient.invalidateQueries({ queryKey: ['admin'] }), [queryClient])
 }
 
 export const useChargeTypes = (companyId: string) =>

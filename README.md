@@ -125,6 +125,10 @@ and `/#/yonetim/sakinler` (residents, invites, status, moved out, deactivate).
   longer live there. "Taşındı" with today's date therefore takes effect immediately.
 - **Deactivated people** keep their history but see nothing. Open tabs notice this when the person
   comes back to the tab (the account is re-checked on focus).
+- **Sakinler is a search, not a list.** Nothing is listed until the admin writes a name / e-mail / phone or
+  chooses a block or a flat number; it looks in every site of the admin or in one, and shows 50 records at a time.
+  The database does the search (`searchResidents`, `lib/resident-search.ts`; "yildiz" finds "Yıldız"), so the total
+  number of flats over all sites does not matter.
 
 ### Charges: Borçlandırma (slice 4)
 
@@ -248,6 +252,8 @@ facts, approve / reject, and the bank accounts residents see) and, in **Tahsilat
 - **Bank accounts** live in `companies.settings.bank_accounts` (at most 5; the IBAN is checked with the
   ISO 7064 rule and stored without spaces) and are saved only by `save_bank_accounts`. **`companies.settings` can
   no longer be written from the browser at all** (it holds the payment safety switch).
+- **Choosing the payer in "Elle ödeme gir":** search a person by name in every site (one click fills in site,
+  block, flat and payer), or choose site, block and flat. The people of the flat are asked for that flat only.
 - **These two channels do not need `payment_mode`.** They record money that really arrived. Only the fake card
   checkout needs the safety switch.
 - **A cancelled havale payment:** the notice stays "approved" in the database, and the screens show "Ödeme
@@ -671,6 +677,22 @@ Never run `supabase/seed.sql` on a customer project: it adds demo data and turns
 | `src/components/ui/` | shadcn/ui components (generated code, edit freely) |
 | `src/index.css` | Theme tokens: "Derin Teal + Sıcak Amber", light and dark |
 | `.github/workflows/deploy.yml` | Lint, test, build, deploy to Pages on every push to `main` |
+
+## Limits: big sites (for later)
+
+The API gives at most **1000 rows per answer** (`max_rows`). Measured with `scripts/dev/seed-scale.mjs` (LOCAL only:
+6 sites, 1 608 flats, 2 883 accounts). Many sites together are fine; **one** very big site is not. The expected size
+is about 300 flats per site, so this was left for later on purpose. Cut **without a warning**:
+
+- from about 550 flats in one site (more than 1000 residency records): the people list of "Duyuru" (choose
+  persons), the report "Sakin listesi", and who read an announcement;
+- from 1000 flats in one site: Daireler, every flat picker, "Borç listesi" and "Hazirun cetveli";
+- the report "Tahsilat" (and its Excel file): more than 1000 payments in the chosen dates. **A normal site can reach
+  this** with a long date range; the totals above the list stay right.
+
+To fix it when needed: read these lists in parts (`.range()`), or say on the page that the list is cut. Borçlandırma
+(1000) and Tahsilatlar (500, or 1000 for all buildings) already say so. "Gecikme Tazminatı" draws one row per late
+debt, so it gets slow with thousands of them.
 
 ## Notes
 

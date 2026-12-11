@@ -1,6 +1,8 @@
 import { BadgeCheck, Ellipsis, Pencil, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { FormField } from '@/components/FormField'
+import { NativeSelect } from '@/components/NativeSelect'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -9,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatDate, todayIstanbul } from '@/lib/format'
 import { maskNationalId } from '@/lib/national-id'
+import { useDebounced } from '@/lib/use-debounced'
 import {
   deleteResidency,
   endResidency,
@@ -17,7 +20,7 @@ import {
   setProfileActive,
   type AdminSite,
   type OwnerContact,
-  type ResidentRow,
+  type ResidentDetails,
 } from './api'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { OwnerContactDialog, type OwnerTarget } from './components/OwnerContactDialog'
@@ -26,14 +29,15 @@ import { InviteLinkDialog } from './components/InviteLinkDialog'
 import { ResidentEditDialog } from './components/ResidentEditDialog'
 import { SendReminderButton } from '@/features/reminders/SendReminderButton'
 import { SiteGate } from './components/SiteGate'
-import { canRequestLink, isCurrentResidency, matchesQuery, ownerPrefill, residentErrorMessage, residentStatus, STATUS_LABEL } from './lib/residents'
+import { canRequestLink, isCurrentResidency, ownerPrefill, residentErrorMessage, residentStatus, STATUS_LABEL } from './lib/residents'
 import { isBusinessUnit } from './lib/schemas'
-import { useBlocks, useBusinesses, useNationalIds, useOwnerContacts, useRefreshSite, useResidents, useUnits } from './queries'
+import { canSearch, type ResidentSearch } from './lib/resident-search'
+import { useBlocks, useOwnerContacts, useRefreshAllSites, useResidentSearch, useUnits } from './queries'
 
 type Filter = 'current' | 'past' | 'all'
 type ConfirmState = {
   kind: 'end' | 'remove' | 'deactivate' | 'activate'
-  resident: ResidentRow
+  resident: ResidentDetails
 }
 interface LinkState {
   link: string
@@ -75,77 +79,60 @@ function OwnerCell({ contact, relation, onAdd }: { contact: OwnerContact | undef
   )
 }
 
-function ResidentsContent({ site }: { site: AdminSite }) {
-  const residents = useResidents(site.id)
-  const units = useUnits(site.id)
-  const blocks = useBlocks(site.id)
-  const ownerContacts = useOwnerContacts(site.id)
-  const businesses = useBusinesses(site.id)
-  const nationalIds = useNationalIds()
-  const refresh = useRefreshSite(site.id)
-  const today = todayIstanbul()
+const PAGE_SIZE = 50
+const MAX_ROWS = 500
 
+function ResidentsContent({ site, sites }: { site: AdminSite; sites: AdminSite[] }) {
+  const today = todayIstanbul()
   const [filter, setFilter] = useState<Filter>('current')
-  const [query, setQuery] = useState('')
+  const [text, setText] = useState('')
+  const [doorNo, setDoorNo] = useState('')
+  // '' = all my sites. With one site there is nothing to choose.
+  const [chosenSite, setChosenSite] = useState('')
+  const [blockId, setBlockId] = useState('')
+  const [limit, setLimit] = useState(PAGE_SIZE)
+  const siteId = sites.length === 1 ? site.id : chosenSite
+
+  const search: ResidentSearch = {
+    siteIds: siteId === '' ? sites.map((s) => s.id) : [siteId],
+    text: useDebounced(text.trim()),
+    doorNo: useDebounced(doorNo.trim()),
+    blockId: blockId === '' ? null : blockId,
+    state: filter,
+    limit,
+  }
+  const asked = canSearch(search)
+  const residents = useResidentSearch(search)
+  const searchBlocks = useBlocks(siteId)
+
   const [inviteOpen, setInviteOpen] = useState(false)
-  const [editing, setEditing] = useState<ResidentRow | null>(null)
+  const [inviteSite, setInviteSite] = useState(site.id)
+  const [editing, setEditing] = useState<ResidentDetails | null>(null)
   const [confirm, setConfirm] = useState<ConfirmState | null>(null)
   const [linkDialog, setLinkDialog] = useState<LinkState | null>(null)
   const [ownerTarget, setOwnerTarget] = useState<OwnerTarget | null>(null)
 
-  if (residents.isPending || units.isPending || blocks.isPending || ownerContacts.isPending || businesses.isPending || nationalIds.isPending) {
-    return (
-      <div className="space-y-3" role="status" aria-label="Loading">
-        <Skeleton className="h-10 w-1/3" />
-        <Skeleton className="h-56 w-full" />
-      </div>
-    )
+  // Only the invite window needs the flats of a whole site.
+  const blocks = useBlocks(inviteSite)
+  const units = useUnits(inviteSite)
+  const ownerContacts = useOwnerContacts(inviteSite)
+  const inviteReady = blocks.isSuccess && units.isSuccess && ownerContacts.isSuccess
+  const noUnits = sites.length === 1 && units.data?.length === 0
+  const refresh = useRefreshAllSites()
+
+  const changed = <T,>(set: (value: T) => void) => (value: T) => {
+    set(value)
+    setLimit(PAGE_SIZE)
   }
+  const shown = asked ? (residents.data?.rows ?? []) : []
 
-  if (residents.isError || units.isError || blocks.isError || ownerContacts.isError || businesses.isError || nationalIds.isError) {
-    return (
-      <div role="alert" className="space-y-3 rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm">
-        <p>The residents could not be loaded right now. Please try again.</p>
-        <Button
-          variant="outline"
-          onClick={() => {
-            void residents.refetch()
-            void units.refetch()
-            void blocks.refetch()
-            void ownerContacts.refetch()
-            void businesses.refetch()
-            void nationalIds.refetch()
-          }}
-        >
-          Try again
-        </Button>
-      </div>
-    )
-  }
-
-  const all = residents.data
-  // How many residency rows each person has on this site. "Remove from flat" (delete the row) is only
-  // offered when there is another one: removing a person's ONLY row would make their e-mail look
-  // like it belongs to another company, and inviting them again would then fail. "Moved out" keeps
-  // the history and has no such problem.
-  const residencyCount = new Map<string, number>()
-  for (const r of all) residencyCount.set(r.profileId, (residencyCount.get(r.profileId) ?? 0) + 1)
-  const current = all.filter((r) => isCurrentResidency(r, today))
-  const past = all.filter((r) => !isCurrentResidency(r, today))
-  const shown = (filter === 'current' ? current : filter === 'past' ? past : all).filter((r) => matchesQuery(r, query))
-  const hasUnits = units.data.length > 0
-  const contacts = ownerContacts.data
-  const unitType = (unitId: string) => units.data.find((u) => u.id === unitId)?.type ?? ''
-
-  const openOwner = (resident: ResidentRow) => {
-    const unit = units.data.find((u) => u.id === resident.unitId)
+  const openOwner = (resident: ResidentDetails) =>
     setOwnerTarget({
       unitId: resident.unitId,
       unitLabel: `${resident.blockName} · ${resident.doorNo}`,
-      isStore: isBusinessUnit(unitType(resident.unitId)),
-      initial: ownerPrefill(contacts.get(resident.unitId), unit?.residencies ?? [], today),
+      isStore: isBusinessUnit(resident.unitType),
+      initial: ownerPrefill(resident.ownerContact, resident.unitResidencies, today),
     })
-  }
 
   const onInvited = async ({ result, name, phone }: InviteDone) => {
     await refresh()
@@ -153,7 +140,7 @@ function ResidentsContent({ site }: { site: AdminSite }) {
     else toast.success('The existing account was linked to the flat. This person already uses their account, so no new link is needed.')
   }
 
-  const makeLink = async (resident: ResidentRow) => {
+  const makeLink = async (resident: ResidentDetails) => {
     const result = await requestSignInLink(resident.profileId)
     if (result.ok && result.link)
       setLinkDialog({
@@ -213,44 +200,103 @@ function ResidentsContent({ site }: { site: AdminSite }) {
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="List filter">
-          {(
-            [
-              ['current', 'Current', current.length],
-              ['past', 'Past', past.length],
-              ['all', 'All', all.length],
-            ] as const
-          ).map(([key, label, count]) => (
-            <Button key={key} size="sm" variant={filter === key ? 'default' : 'outline'} aria-pressed={filter === key} onClick={() => setFilter(key)}>
-              {label} ({count})
-            </Button>
-          ))}
+      <section aria-label="Find residents" className="space-y-4 rounded-xl border bg-card p-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <FormField id="resident-text" label="Name, e-mail or phone">
+            {(props) => (
+              <Input {...props} type="search" value={text} onChange={(event) => changed(setText)(event.target.value)} placeholder="Example: Ayşe Yılmaz" autoComplete="off" className="h-10" />
+            )}
+          </FormField>
+          {sites.length > 1 && (
+            <FormField id="resident-site" label="Site">
+              {(props) => (
+                <NativeSelect
+                  {...props}
+                  value={chosenSite}
+                  onChange={(event) => {
+                    changed(setChosenSite)(event.target.value)
+                    setBlockId('')
+                  }}
+                >
+                  <option value="">All my sites ({sites.length})</option>
+                  {sites.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </NativeSelect>
+              )}
+            </FormField>
+          )}
+          <FormField id="resident-block" label="Building (blok)">
+            {(props) => (
+              <NativeSelect {...props} value={blockId} disabled={siteId === ''} onChange={(event) => changed(setBlockId)(event.target.value)}>
+                <option value="">{siteId === '' ? 'Choose a site first' : 'All buildings'}</option>
+                {(searchBlocks.data ?? []).map((block) => (
+                  <option key={block.id} value={block.id}>
+                    {block.name}
+                  </option>
+                ))}
+              </NativeSelect>
+            )}
+          </FormField>
+          <FormField id="resident-door" label="Flat number">
+            {(props) => <Input {...props} value={doorNo} onChange={(event) => changed(setDoorNo)(event.target.value)} placeholder="Example: 12" maxLength={20} autoComplete="off" className="h-10" />}
+          </FormField>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <Input
-            type="search"
-            aria-label="Search residents"
-            placeholder="Search name, e-mail or flat"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            className="h-10 w-full sm:w-64"
-          />
-          <Button onClick={() => setInviteOpen(true)} disabled={!hasUnits} title={hasUnits ? undefined : 'Add flats on the Units page first.'}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="List filter">
+            {(
+              [
+                ['current', 'Current'],
+                ['past', 'Past'],
+                ['all', 'All'],
+              ] as const
+            ).map(([key, label]) => (
+              <Button key={key} size="sm" variant={filter === key ? 'default' : 'outline'} aria-pressed={filter === key} onClick={() => changed(setFilter)(key)}>
+                {label}
+              </Button>
+            ))}
+          </div>
+          <Button
+            onClick={() => {
+              setInviteSite(siteId === '' ? site.id : siteId)
+              setInviteOpen(true)
+            }}
+            disabled={noUnits}
+            title={noUnits ? 'Add flats on the Units page first.' : undefined}
+          >
             <UserPlus /> Add and invite a resident
           </Button>
         </div>
-      </div>
+      </section>
 
-      {shown.length === 0 ? (
+      {!asked ? (
         <p role="status" className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
-          {all.length === 0
-            ? hasUnits
-              ? 'No residents yet. Add the first person with “Add and invite a resident”.'
-              : 'No residents yet. Add flats on the Units page first.'
-            : 'Nobody matches this filter.'}
+          {noUnits
+            ? 'No residents yet. Add flats on the Units page first.'
+            : 'Write a name (at least 2 letters), or choose the building or the flat number. The people you look for are listed here.'}
+        </p>
+      ) : residents.isPending ? (
+        <div className="space-y-3" role="status" aria-label="Loading">
+          <Skeleton className="h-56 w-full" />
+        </div>
+      ) : residents.isError ? (
+        <div role="alert" className="space-y-3 rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm">
+          <p>The residents could not be loaded right now. Please try again.</p>
+          <Button variant="outline" onClick={() => void residents.refetch()}>
+            Try again
+          </Button>
+        </div>
+      ) : shown.length === 0 ? (
+        <p role="status" className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
+          Nobody matches this search.
         </p>
       ) : (
+        <div className={residents.isPlaceholderData ? 'space-y-3 opacity-60' : 'space-y-3'} aria-busy={residents.isPlaceholderData}>
+          <p role="status" className="text-sm text-muted-foreground">
+            {residents.isPlaceholderData ? 'Searching…' : residents.data.more ? `The first ${shown.length} records are shown.${limit >= MAX_ROWS ? ' Please narrow the search to see the others.' : ''}` : `${shown.length} record${shown.length === 1 ? '' : 's'} found.`}
+          </p>
         <div className="overflow-x-auto rounded-xl border bg-card">
           <Table>
             <TableHeader>
@@ -275,9 +321,7 @@ function ResidentsContent({ site }: { site: AdminSite }) {
                     <TableCell>
                       <div className="font-medium">{name}</div>
                       <div className="text-xs text-muted-foreground">{resident.email}</div>
-                      {nationalIds.data.has(resident.profileId) && (
-                        <div className="text-xs text-muted-foreground">ID: {maskNationalId(nationalIds.data.get(resident.profileId) ?? '')}</div>
-                      )}
+                      {resident.nationalId && <div className="text-xs text-muted-foreground">ID: {maskNationalId(resident.nationalId)}</div>}
                     </TableCell>
                     <TableCell>
                       <div className="whitespace-nowrap">{resident.phone ?? '—'}</div>
@@ -291,10 +335,11 @@ function ResidentsContent({ site }: { site: AdminSite }) {
                       <div className="whitespace-nowrap">
                         {resident.blockName} · {resident.doorNo}
                       </div>
-                      {isBusinessUnit(unitType(resident.unitId)) && (
+                      {sites.length > 1 && <div className="text-xs text-muted-foreground">{resident.siteName}</div>}
+                      {isBusinessUnit(resident.unitType) && (
                         <div className="mt-0.5 flex flex-wrap items-center gap-1">
                           <Badge variant="secondary">Store</Badge>
-                          {businesses.data.get(resident.unitId) && <span className="text-xs">{businesses.data.get(resident.unitId)?.business_name}</span>}
+                          {resident.businessName && <span className="text-xs">{resident.businessName}</span>}
                         </div>
                       )}
                     </TableCell>
@@ -302,7 +347,7 @@ function ResidentsContent({ site }: { site: AdminSite }) {
                       <Badge variant={resident.relation === 'owner' ? 'default' : 'outline'}>{resident.relation === 'owner' ? 'Owner' : 'Tenant'}</Badge>
                     </TableCell>
                     <TableCell className="align-top">
-                      <OwnerCell contact={contacts.get(resident.unitId)} relation={resident.relation} onAdd={() => openOwner(resident)} />
+                      <OwnerCell contact={resident.ownerContact} relation={resident.relation} onAdd={() => openOwner(resident)} />
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-sm">
                       {formatDate(resident.startDate)}
@@ -314,7 +359,7 @@ function ResidentsContent({ site }: { site: AdminSite }) {
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
                         <SendReminderButton
-                          siteId={site.id}
+                          siteId={resident.siteId}
                           units={[resident.unitId]}
                           iconOnly
                           label={`Send payment reminder to ${resident.blockName} ${resident.doorNo}`}
@@ -332,7 +377,7 @@ function ResidentsContent({ site }: { site: AdminSite }) {
                           <DropdownMenuContent align="end">
                             <DropdownMenuItem onSelect={() => setEditing(resident)}>Edit all details</DropdownMenuItem>
                             <DropdownMenuItem onSelect={() => openOwner(resident)}>
-                              {contacts.has(resident.unitId) ? 'Edit owner details' : 'Add owner details'}
+                              {resident.ownerContact ? 'Edit owner details' : 'Add owner details'}
                             </DropdownMenuItem>
                             {canRequestLink(resident, today) && (
                               <DropdownMenuItem onSelect={() => void makeLink(resident)}>Create sign-in link</DropdownMenuItem>
@@ -344,7 +389,7 @@ function ResidentsContent({ site }: { site: AdminSite }) {
                             ) : (
                               <DropdownMenuItem onSelect={() => setConfirm({ kind: 'activate', resident })}>Activate account</DropdownMenuItem>
                             )}
-                            {(residencyCount.get(resident.profileId) ?? 0) > 1 && (
+                            {resident.residencyCount > 1 && (
                               <DropdownMenuItem variant="destructive" onSelect={() => setConfirm({ kind: 'remove', resident })}>
                                 Remove from flat (delete the record)
                               </DropdownMenuItem>
@@ -359,19 +404,37 @@ function ResidentsContent({ site }: { site: AdminSite }) {
             </TableBody>
           </Table>
         </div>
+          {residents.data.more && limit < MAX_ROWS && (
+            <Button variant="outline" onClick={() => setLimit(limit + PAGE_SIZE)} disabled={residents.isPlaceholderData}>
+              Show more
+            </Button>
+          )}
+        </div>
       )}
 
-      <InviteDialog open={inviteOpen} onOpenChange={setInviteOpen} blocks={blocks.data} units={units.data} ownerContacts={contacts} onDone={onInvited} />
+      <InviteDialog
+        open={inviteOpen}
+        onOpenChange={setInviteOpen}
+        sites={sites}
+        siteId={inviteSite}
+        onSiteChange={setInviteSite}
+        loadFailed={blocks.isError || units.isError || ownerContacts.isError}
+        // All three together: a flat may only be chosen when its saved owner details can be filled in.
+        blocks={inviteReady ? blocks.data : []}
+        units={inviteReady ? units.data : []}
+        ownerContacts={ownerContacts.data ?? new Map<string, OwnerContact>()}
+        onDone={onInvited}
+      />
       <OwnerContactDialog target={ownerTarget} onOpenChange={(open) => !open && setOwnerTarget(null)} onSaved={refresh} />
       <ResidentEditDialog
         open={editing !== null}
         onOpenChange={(open) => !open && setEditing(null)}
         resident={editing}
-        nationalId={editing ? (nationalIds.data.get(editing.profileId) ?? null) : null}
-        ownerContact={editing ? contacts.get(editing.unitId) : undefined}
-        unit={editing ? units.data.find((u) => u.id === editing.unitId) : undefined}
-        isStore={editing ? isBusinessUnit(unitType(editing.unitId)) : false}
-        businessName={editing ? (businesses.data.get(editing.unitId)?.business_name ?? null) : null}
+        nationalId={editing?.nationalId ?? null}
+        ownerContact={editing?.ownerContact}
+        unit={editing ? { residencies: editing.unitResidencies } : undefined}
+        isStore={editing ? isBusinessUnit(editing.unitType) : false}
+        businessName={editing?.businessName ?? null}
         onSaved={refresh}
       />
       {linkDialog && (
@@ -396,9 +459,10 @@ export function ResidentsPage() {
   return (
     <SiteGate
       title="Residents"
+      hidePicker
       description="The residents of each flat, their invites and account status. Owners and tenants are managed here. For a tenant, the owner of the flat is shown too."
     >
-      {(site) => <ResidentsContent site={site} />}
+      {(site, sites) => <ResidentsContent site={site} sites={sites} />}
     </SiteGate>
   )
 }

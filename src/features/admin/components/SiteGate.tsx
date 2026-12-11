@@ -16,12 +16,15 @@ export function SiteGate({
   title,
   description,
   actions,
+  hidePicker = false,
   children,
 }: {
   title: string
   description?: string
   actions?: (site: AdminSite) => ReactNode
-  children: (site: AdminSite) => ReactNode
+  /** For a page that searches in every site and has its own site filter */
+  hidePicker?: boolean
+  children: (site: AdminSite, sites: AdminSite[]) => ReactNode
 }) {
   const { sites, site, selectSite, isPending, isError, refetch } = useSelectedSite()
 
@@ -35,7 +38,7 @@ export function SiteGate({
         </div>
         {site && (
           <div className="flex flex-wrap items-end gap-3">
-            {sites.length > 1 && (
+            {sites.length > 1 && !hidePicker && (
               <div className="space-y-1.5">
                 <Label htmlFor="site-select">Site</Label>
                 <NativeSelect id="site-select" value={site.id} onChange={(event) => selectSite(event.target.value)} className="w-56">
@@ -70,7 +73,7 @@ export function SiteGate({
 
       {!isPending && !isError && !site && <NoSite />}
 
-      {site && children(site)}
+      {site && children(site, sites)}
     </div>
   )
 }

@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { todayIstanbul } from '@/lib/format'
-import { inviteErrorMessage, inviteResident, saveNationalId, saveOwnerContact, type BlockRow, type InviteResult, type OwnerContact, type UnitRow } from '../api'
+import { inviteErrorMessage, inviteResident, saveNationalId, saveOwnerContact, type AdminSite, type BlockRow, type InviteResult, type OwnerContact, type UnitRow } from '../api'
 import { blankToNull, ownerPrefill, residentErrorMessage, toOwnerInput } from '../lib/residents'
 import { emptyOwnerContact, inviteSchema, isBusinessUnit, RELATIONS, START_DATE_HINT, tenantInviteSchema, type TenantInviteValues } from '../lib/schemas'
 import { NationalIdField, OwnerContactFields } from './OwnerContactFields'
@@ -23,6 +23,11 @@ export interface InviteDone {
 interface InviteDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** The sites to choose from, and the chosen one. The lists below belong to the chosen site (empty while they load). */
+  sites: AdminSite[]
+  siteId: string
+  onSiteChange: (siteId: string) => void
+  loadFailed?: boolean
   blocks: BlockRow[]
   units: UnitRow[]
   /** Saved owner details by unit id (only admins can read them). */
@@ -51,7 +56,7 @@ export function InviteDialog(props: InviteDialogProps) {
   )
 }
 
-function InviteForm({ onOpenChange, blocks, units, ownerContacts, onDone }: InviteDialogProps) {
+function InviteForm({ onOpenChange, sites, siteId, onSiteChange, loadFailed = false, blocks, units, ownerContacts, onDone }: InviteDialogProps) {
   const [error, setError] = useState<string | null>(null)
   const today = todayIstanbul()
   const {
@@ -136,6 +141,32 @@ function InviteForm({ onOpenChange, blocks, units, ownerContacts, onDone }: Invi
             {(props) => <Input {...props} {...register('phone')} type="tel" autoComplete="off" placeholder="0532 000 00 00" className="h-10" />}
           </FormField>
         </div>
+        {sites.length > 1 && (
+          <FormField id="invite-site" label="Site" required>
+            {(props) => (
+              <NativeSelect
+                {...props}
+                value={siteId}
+                onChange={(event) => {
+                  setValue('unitId', '') // a flat of the other site
+                  for (const key of Object.keys(emptyOwnerContact) as (keyof typeof emptyOwnerContact)[]) setValue(key, '')
+                  onSiteChange(event.target.value)
+                }}
+              >
+                {sites.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </NativeSelect>
+            )}
+          </FormField>
+        )}
+        {loadFailed && (
+          <p role="alert" className="text-sm text-destructive">
+            The flats of this site could not be loaded. Please close this window and try again.
+          </p>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField id="invite-unit" label="Flat or store" required error={errors.unitId?.message}>
             {(props) => (

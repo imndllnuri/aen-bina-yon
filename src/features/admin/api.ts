@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase'
 import type { GeneratedUnit } from './lib/bulk-units'
 import type { ChargeTarget, SplitMethod } from './lib/charges'
 import { compareDoorNo } from './lib/door-no'
+import { personFilters, textPattern, type ResidentSearch } from './lib/resident-search'
 import { todayIstanbul } from '@/lib/format'
 import { toKurus } from '@/lib/money'
 
@@ -277,6 +278,140 @@ export interface ResidentRow {
   kvkkConsentAt: string | null
 }
 
+/** A person found by a search: it can be in any site, so the site is part of it. */
+export interface ResidentHit extends ResidentRow {
+  siteId: string
+  siteName: string
+}
+
+/** Everything the Residents page shows and edits for one row, so it does not need the lists of a whole site. */
+export interface ResidentDetails extends ResidentHit {
+  unitType: string
+  unitResidencies: Pick<ResidencyRef, 'relation' | 'startDate' | 'endDate' | 'fullName' | 'email'>[]
+  ownerContact: OwnerContact | undefined
+  businessName: string | null
+  nationalId: string | null
+  /** How many residency rows (now or before) this person has in this site */
+  residencyCount: number
+}
+
+interface Narrowable {
+  in(column: string, values: string[]): this
+  eq(column: string, value: string): this
+  lte(column: string, value: string): this
+  or(filters: string, options?: { referencedTable?: string }): this
+  regexIMatch(column: string, pattern: string): this
+  order(column: string): this
+  limit(count: number): this
+}
+
+/** Both searches below find the same people in the same order. One row more than the limit is asked: it only tells that there are more. */
+function narrow<Q extends Narrowable>(start: Q, search: ResidentSearch): Q {
+  const today = todayIstanbul()
+  let query = start.in('units.blocks.site_id', search.siteIds)
+  if (search.blockId) query = query.eq('units.block_id', search.blockId)
+  if (search.doorNo.trim() !== '') query = query.regexIMatch('units.door_no', `^${textPattern(search.doorNo.trim())}$`)
+  if (search.state === 'current') query = query.lte('start_date', today).or(`end_date.is.null,end_date.gt.${today}`)
+  if (search.state === 'past') query = query.or(`start_date.gt.${today},end_date.lte.${today}`)
+  for (const filter of personFilters(search.text)) query = query.or(filter, { referencedTable: 'profiles' })
+  return query.order('profiles(full_name)').order('id').limit(search.limit + 1)
+}
+
+interface HitSource {
+  id: string
+  relation: string
+  start_date: string
+  end_date: string | null
+  unit_id: string
+  profile_id: string
+  profiles: { full_name: string | null; email: string | null; phone: string | null; phone_verified_at: string | null; is_active: boolean; kvkk_consent_at: string | null }
+  units: { door_no: string; blocks: { name: string; site_id: string; sites: { name: string } } }
+}
+
+const toHit = (row: HitSource): ResidentHit => ({
+  residencyId: row.id,
+  relation: row.relation as 'owner' | 'tenant',
+  startDate: row.start_date,
+  endDate: row.end_date,
+  unitId: row.unit_id,
+  doorNo: row.units.door_no,
+  blockName: row.units.blocks.name,
+  siteId: row.units.blocks.site_id,
+  siteName: row.units.blocks.sites.name,
+  profileId: row.profile_id,
+  fullName: row.profiles.full_name,
+  email: row.profiles.email,
+  phone: row.profiles.phone,
+  phoneVerifiedAt: row.profiles.phone_verified_at,
+  isActive: row.profiles.is_active,
+  kvkkConsentAt: row.profiles.kvkk_consent_at,
+})
+
+/** People who can be picked as the payer: they live in the flat today and their account is active (the database checks it again). */
+export async function searchPayers(search: Omit<ResidentSearch, 'state'>): Promise<{ rows: (ResidentHit & { blockId: string })[]; more: boolean }> {
+  const query = client()
+    .from('unit_residents')
+    .select(
+      'id, relation, start_date, end_date, unit_id, profile_id, profiles!inner(full_name, email, phone, phone_verified_at, is_active, kvkk_consent_at), units!inner(door_no, block_id, archived_at, blocks!inner(name, site_id, sites!inner(name)))',
+    )
+    .eq('profiles.is_active', true)
+    .is('units.archived_at', null)
+  const { data, error } = await narrow(query, { ...search, state: 'current' })
+  if (error) throw error
+  return { rows: data.slice(0, search.limit).map((row) => ({ ...toHit(row), blockId: row.units.block_id })), more: data.length > search.limit }
+}
+
+/** The people who can be the payer for one flat. */
+export async function fetchUnitPayers(unitId: string): Promise<Pick<ResidentRow, 'profileId' | 'fullName' | 'email' | 'relation'>[]> {
+  const today = todayIstanbul()
+  const { data, error } = await client()
+    .from('unit_residents')
+    .select('relation, profile_id, profiles!inner(full_name, email, is_active)')
+    .eq('unit_id', unitId)
+    .eq('profiles.is_active', true)
+    .lte('start_date', today)
+    .or(`end_date.is.null,end_date.gt.${today}`)
+    .order('relation')
+    .order('id')
+  if (error) throw error
+  return data.map((row) => ({ profileId: row.profile_id, fullName: row.profiles.full_name, email: row.profiles.email, relation: row.relation as 'owner' | 'tenant' }))
+}
+
+/** The Residents page: find people in one site or in all of them. */
+export async function searchResidents(search: ResidentSearch): Promise<{ rows: ResidentDetails[]; more: boolean }> {
+  const query = client()
+    .from('unit_residents')
+    // One single string on purpose: the Supabase types read the column list from the literal text.
+    .select(
+      'id, relation, start_date, end_date, unit_id, profile_id, profiles!inner(full_name, email, phone, phone_verified_at, is_active, kvkk_consent_at, person_national_ids(national_id), unit_residents(units(blocks(site_id)))), units!inner(door_no, type, block_id, blocks!inner(name, site_id, sites!inner(name)), unit_owner_contacts(full_name, address, phone, email, national_id), unit_businesses(business_name), unit_residents(relation, start_date, end_date, profiles(full_name, email)))',
+    )
+  const { data, error } = await narrow(query, search)
+  if (error) throw error
+  const rows = data.slice(0, search.limit).map((row): ResidentDetails => {
+    const hit = toHit(row)
+    const contact = row.units.unit_owner_contacts
+    return {
+      ...hit,
+      unitType: row.units.type,
+      unitResidencies: row.units.unit_residents.map((r) => ({
+        relation: r.relation as 'owner' | 'tenant',
+        startDate: r.start_date,
+        endDate: r.end_date,
+        fullName: r.profiles?.full_name ?? null,
+        email: r.profiles?.email ?? null,
+      })),
+      ownerContact: contact
+        ? { unitId: hit.unitId, fullName: contact.full_name, address: contact.address, phone: contact.phone, email: contact.email, nationalId: contact.national_id }
+        : undefined,
+      businessName: row.units.unit_businesses?.business_name ?? null,
+      nationalId: row.profiles.person_national_ids?.national_id ?? null,
+      residencyCount: row.profiles.unit_residents.filter((r) => r.units?.blocks?.site_id === hit.siteId).length,
+    }
+  })
+  return { rows, more: data.length > search.limit }
+}
+
+/** Everybody of ONE site. The API gives at most 1000 rows (about 550 flats): see "Limits" in the README. */
 export async function fetchResidents(siteId: string): Promise<ResidentRow[]> {
   const { data, error } = await client()
     .from('unit_residents')
@@ -379,13 +514,6 @@ export async function saveOwnerContact(unitId: string, input: OwnerContactInput)
 // ---------------------------------------------------------------------------
 // National ID numbers of residents (migration 0017). Admins only: residents cannot read this table.
 // ---------------------------------------------------------------------------
-/** Every national ID this admin may read, by person. (RLS decides which rows come back.) */
-export async function fetchNationalIds(): Promise<Map<string, string>> {
-  const { data, error } = await client().from('person_national_ids').select('profile_id, national_id')
-  if (error) throw error
-  return new Map(data.map((row) => [row.profile_id, row.national_id]))
-}
-
 /** Set (or with null: remove) the national ID of a person. */
 export async function saveNationalId(profileId: string, nationalId: string | null): Promise<void> {
   if (nationalId === null) {

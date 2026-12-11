@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canRequestLink, isCurrentResidency, matchesQuery, ownerPrefill, residentErrorMessage, residentStatus, STATUS_LABEL, toOwnerInput } from './residents'
+import { canRequestLink, isCurrentResidency, ownerPrefill, residentErrorMessage, residentStatus, STATUS_LABEL, toOwnerInput } from './residents'
 
 const TODAY = '2026-11-08'
 
@@ -41,26 +41,6 @@ describe('canRequestLink (a hint for the buttons; the server decides again)', ()
     expect(canRequestLink({ ...base, kvkkConsentAt: '2026-01-01T00:00:00Z' }, TODAY)).toBe(false) // finished
     expect(canRequestLink({ ...base, isActive: false }, TODAY)).toBe(false) // deactivated
     expect(canRequestLink({ ...base, endDate: '2021-01-01' }, TODAY)).toBe(false) // moved out
-  })
-})
-
-describe('matchesQuery', () => {
-  const row = { fullName: 'Ayşe Kaya', email: 'ayse@ornek.com', phone: '0532 111 22 33', blockName: 'A Blok', doorNo: '12' }
-
-  it('finds by name, e-mail, phone and unit, ignoring case (Turkish İ and ı too)', () => {
-    for (const query of ['ayşe', 'AYŞE', 'kaya', 'ornek.com', '0532', 'a blok 12', 'blok', '12']) expect(matchesQuery(row, query)).toBe(true)
-    expect(matchesQuery({ ...row, fullName: 'İlker Işık' }, 'ilker')).toBe(true)
-    expect(matchesQuery({ ...row, fullName: 'İlker Işık' }, 'ışık')).toBe(true)
-  })
-
-  it('matches everything for an empty search and nothing for an unknown one', () => {
-    expect(matchesQuery(row, '')).toBe(true)
-    expect(matchesQuery(row, '   ')).toBe(true)
-    expect(matchesQuery(row, 'zzz')).toBe(false)
-  })
-
-  it('copes with missing fields', () => {
-    expect(matchesQuery({ ...row, fullName: null, phone: null }, 'ornek')).toBe(true)
   })
 })
 

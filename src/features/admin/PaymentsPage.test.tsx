@@ -6,7 +6,7 @@ import type { AllocationPreview, PreviewInput } from '@/features/transfers/api'
 import type { AdminPaymentRow, ResidentRow, UnitRow } from './api'
 import { AdminPaymentsPage } from './PaymentsPage'
 
-const api = vi.hoisted(() => ({ fetchAdminSites: vi.fn(), fetchAdminPayments: vi.fn(), voidPayment: vi.fn(), fetchBlocks: vi.fn(), fetchUnits: vi.fn(), fetchResidents: vi.fn() }))
+const api = vi.hoisted(() => ({ fetchAdminSites: vi.fn(), fetchAdminPayments: vi.fn(), voidPayment: vi.fn(), fetchBlocks: vi.fn(), fetchUnits: vi.fn(), searchPayers: vi.fn(), fetchUnitPayers: vi.fn() }))
 vi.mock('./api', async (importOriginal) => ({ ...(await importOriginal<typeof import('./api')>()), ...api }))
 const transfers = vi.hoisted(() => ({ previewAllocation: vi.fn(), recordManualPayment: vi.fn() }))
 vi.mock('@/features/transfers/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/features/transfers/api')>()), ...transfers }))
@@ -30,9 +30,6 @@ const resident = (over: Partial<ResidentRow>): ResidentRow => ({
 const RESIDENTS: ResidentRow[] = [
   resident({ residencyId: 'r1', profileId: 'p-owner', fullName: 'Mehmet Malik', relation: 'owner' }),
   resident({ residencyId: 'r2', profileId: 'p-tenant', fullName: 'Kemal Kiracı', relation: 'tenant', startDate: '2026-01-01' }),
-  resident({ residencyId: 'r3', profileId: 'p-former', fullName: 'Eski Kiracı', relation: 'tenant', startDate: '2024-01-01', endDate: '2025-06-01' }),
-  resident({ residencyId: 'r4', profileId: 'p-off', fullName: 'Pasif Kişi', isActive: false }),
-  resident({ residencyId: 'r5', profileId: 'p-next', fullName: 'Yarın Taşınan', relation: 'tenant', startDate: '2026-12-31' }),
   resident({ residencyId: 'r6', profileId: 'p-other', fullName: 'Başka Daire', unitId: 'u2', doorNo: '2' }),
 ]
 // What the database would answer: the amount goes over the open lines, oldest first.
@@ -57,8 +54,9 @@ beforeEach(() => {
   api.fetchAdminPayments.mockResolvedValue([row(), row({ id: 'p2', receiptNo: 'MKB-2026-000002', status: 'voided', voidReason: 'Deneme ödemesi', feeKurus: 750 })])
   api.voidPayment.mockResolvedValue(undefined)
   api.fetchBlocks.mockResolvedValue([{ id: 'b1', name: 'A Blok' }])
-  api.fetchUnits.mockResolvedValue([unit('u2', '2'), unit('u1', '1')])
-  api.fetchResidents.mockResolvedValue(RESIDENTS)
+  api.fetchUnits.mockResolvedValue([unit('u1', '1'), unit('u2', '2')]) // the API sorts by door number
+  api.fetchUnitPayers.mockImplementation(async (unitId: string) => RESIDENTS.filter((r) => r.unitId === unitId))
+  api.searchPayers.mockResolvedValue({ rows: [], more: false })
   transfers.previewAllocation.mockImplementation(fakePreview)
   transfers.recordManualPayment.mockResolvedValue('pay-new')
 })
@@ -172,6 +170,7 @@ describe('Tahsilatlar: manual payment ("Elle ödeme gir")', () => {
   async function fill(user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement, over: { unit?: string; payer?: string; amount?: string } = {}) {
     await waitFor(() => expect(within(dialog).getByRole('option', { name: 'A Blok · 1' })).toBeInTheDocument())
     await user.selectOptions(within(dialog).getByLabelText(/^Daire/), over.unit ?? 'u1')
+    await within(dialog).findByRole('option', { name: /Kat Maliki/ })
     await user.selectOptions(within(dialog).getByLabelText(/^Ödeyen kişi/), over.payer ?? 'p-owner')
     await user.type(within(dialog).getByLabelText(/^Tutar/), over.amount ?? '250')
   }
@@ -184,12 +183,14 @@ describe('Tahsilatlar: manual payment ("Elle ödeme gir")', () => {
     expect(within(dialog).getByRole('button', { name: 'Ödemeyi kaydet' })).toBeDisabled()
   })
 
-  it('lists the units in order, and for the chosen unit ONLY the people who live there today', async () => {
+  it('lists the units in order, and for the chosen unit the people the database gives for it', async () => {
     const user = userEvent.setup()
     const dialog = await dialogOf(user)
     await waitFor(() => expect(within(dialog).getByRole('option', { name: 'A Blok · 1' })).toBeInTheDocument())
-    expect(within(dialog).getAllByRole('option').map((o) => o.textContent).slice(0, 3)).toEqual(['Daire seçin', 'A Blok · 1', 'A Blok · 2'])
+    // one block: it is chosen already
+    expect(within(within(dialog).getByLabelText(/^Daire/)).getAllByRole('option').map((o) => o.textContent)).toEqual(['Daire seçin', 'A Blok · 1', 'A Blok · 2'])
     await user.selectOptions(within(dialog).getByLabelText(/^Daire/), 'u1')
+    await within(dialog).findByRole('option', { name: /Mehmet Malik/ })
     const payers = within(dialog.querySelector('#manual-payer') as HTMLElement).getAllByRole('option').map((o) => o.textContent)
     expect(payers).toEqual(['Kişi seçin', 'Mehmet Malik (Kat Maliki)', 'Kemal Kiracı (Kiracı)', 'Başka biri (adını yazacağım)'])
   })
@@ -287,6 +288,7 @@ describe('Tahsilatlar: manual payment ("Elle ödeme gir")', () => {
     await user.click(within(dialog).getByRole('radio', { name: /Borçları ben seçeyim/ }))
     await user.selectOptions(within(dialog).getByLabelText(/^Daire/), 'u2')
     expect(within(dialog).getByLabelText(/^Ödeyen kişi/)).toHaveValue('')
+    await within(dialog).findByRole('option', { name: /Başka Daire/ })
     await user.selectOptions(within(dialog).getByLabelText(/^Ödeyen kişi/), 'p-other')
     expect(within(dialog).getByRole('radio', { name: /En eski borçtan başla/ })).toBeChecked()
   })
@@ -321,6 +323,86 @@ describe('Tahsilatlar: manual payment ("Elle ödeme gir")', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Ödemeyi kaydet' }))
     await waitFor(() => expect(transfers.recordManualPayment).toHaveBeenCalledTimes(3))
     expect(transfers.recordManualPayment.mock.calls[2][0].requestId).not.toBe(a.requestId)
+  })
+})
+
+describe('Tahsilatlar: choosing the payer with the search', () => {
+  const found = { ...RESIDENTS[0], profileId: 'p-far', fullName: 'Ayşe Uzak', relation: 'tenant' as const, unitId: 'u9', doorNo: '9', blockName: 'C Blok', blockId: 'b9', siteId: 's2', siteName: 'Lale' }
+  beforeEach(() => {
+    api.fetchAdminSites.mockResolvedValue([{ id: 's1', name: 'Demo Sitesi', companyId: 'c1' }, { id: 's2', name: 'Lale', companyId: 'c1' }])
+    api.fetchBlocks.mockImplementation(async (site: string) => (site === 's2' ? [{ id: 'b8', name: 'B Blok' }, { id: 'b9', name: 'C Blok' }] : [{ id: 'b1', name: 'A Blok' }]))
+    api.fetchUnits.mockImplementation(async (site: string) => (site === 's2' ? [{ ...unit('u9', '9'), blockId: 'b9' }, { ...unit('u8', '8'), blockId: 'b8' }] : [unit('u1', '1')]))
+    api.fetchUnitPayers.mockResolvedValue([found])
+    api.searchPayers.mockResolvedValue({ rows: [found], more: false })
+  })
+  const openDialog = async (user: ReturnType<typeof userEvent.setup>) => {
+    open()
+    await user.click(await screen.findByRole('button', { name: 'Elle ödeme gir' }))
+    return screen.findByRole('dialog')
+  }
+
+  it('a person of another site: one click fills in site, block, flat and payer, and the payment is for that flat', async () => {
+    const user = userEvent.setup()
+    const dialog = await openDialog(user)
+    await user.type(within(dialog).getByRole('searchbox', { name: 'Kişi ara' }), 'ayşe{Enter}')
+    await user.click(await within(dialog).findByRole('button', { name: /Ayşe Uzak.*Lale · C Blok · Daire 9/ }))
+    expect(api.searchPayers).toHaveBeenCalledWith(expect.objectContaining({ siteIds: ['s1', 's2'], text: 'ayşe' }))
+    await waitFor(() => expect(within(dialog).getByLabelText(/^Daire/)).toHaveValue('u9'))
+    expect(within(dialog).getByLabelText(/^Site/)).toHaveValue('s2')
+    expect(within(dialog).getByLabelText(/^Blok/)).toHaveValue('b9')
+    expect(within(dialog).getByLabelText(/^Ödeyen kişi/)).toHaveValue('p-far')
+    expect(within(dialog).queryByRole('list', { name: 'Bulunan kişiler' })).not.toBeInTheDocument()
+    await user.type(within(dialog).getByLabelText(/^Tutar/), '100')
+    await within(dialog).findByRole('list', { name: 'Kapanacak borçlar' })
+    await user.click(within(dialog).getByRole('button', { name: 'Ödemeyi kaydet' }))
+    await waitFor(() => expect(transfers.recordManualPayment).toHaveBeenCalledWith(expect.objectContaining({ unitId: 'u9', payerId: 'p-far' })))
+    expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('Lale'))
+  })
+
+  it('shows the picked block and flat at once, even while the lists of that site are still loading', async () => {
+    const never = new Promise<never>(() => {})
+    api.fetchBlocks.mockImplementation((site: string) => (site === 's2' ? never : Promise.resolve([{ id: 'b1', name: 'A Blok' }])))
+    api.fetchUnits.mockImplementation((site: string) => (site === 's2' ? never : Promise.resolve([unit('u1', '1')])))
+    api.fetchUnitPayers.mockReturnValue(never)
+    const user = userEvent.setup()
+    const dialog = await openDialog(user)
+    await user.type(within(dialog).getByRole('searchbox', { name: 'Kişi ara' }), 'ayşe')
+    await user.click(await within(dialog).findByRole('button', { name: /Ayşe Uzak/ }))
+    expect(within(dialog).getByLabelText(/^Daire/)).toHaveDisplayValue('C Blok · 9')
+    expect(within(dialog).getByLabelText(/^Blok/)).toHaveDisplayValue('C Blok')
+    expect(within(dialog).getByLabelText(/^Ödeyen kişi/)).toHaveDisplayValue('Ayşe Uzak (Kiracı)')
+  })
+
+  it('without a search: site, block, flat; a new block or site empties what was chosen below it', async () => {
+    const user = userEvent.setup()
+    const dialog = await openDialog(user)
+    await user.selectOptions(within(dialog).getByLabelText(/^Site/), 's2')
+    expect(within(dialog).getByLabelText(/^Daire/)).toBeDisabled()
+    await user.selectOptions(within(dialog).getByLabelText(/^Blok/), await within(dialog).findByRole('option', { name: 'C Blok' }))
+    await user.selectOptions(within(dialog).getByLabelText(/^Daire/), await within(dialog).findByRole('option', { name: 'C Blok · 9' }))
+    expect(within(dialog).queryByRole('option', { name: 'B Blok · 8' })).not.toBeInTheDocument() // only the chosen block
+    await user.selectOptions(within(dialog).getByLabelText(/^Ödeyen kişi/), await within(dialog).findByRole('option', { name: /Ayşe Uzak/ }))
+    await user.selectOptions(within(dialog).getByLabelText(/^Blok/), 'b8')
+    expect(within(dialog).getByLabelText(/^Daire/)).toHaveValue('')
+    expect(within(dialog).getByLabelText(/^Ödeyen kişi/)).toBeDisabled()
+  })
+
+  it('says when nobody is found, when there are more, and when the search fails', async () => {
+    const user = userEvent.setup()
+    api.searchPayers.mockImplementation(async ({ text }: { text: string }) => {
+      if (text === 'hata') throw new Error('network')
+      return text === 'yok' ? { rows: [], more: false } : { rows: [found], more: true }
+    })
+    const dialog = await openDialog(user)
+    const box = within(dialog).getByRole('searchbox', { name: 'Kişi ara' })
+    await user.type(box, 'yok')
+    expect(await within(dialog).findByText('Bu aramayla kimse bulunamadı.')).toBeInTheDocument()
+    await user.clear(box)
+    await user.type(box, 'ayşe')
+    expect(await within(dialog).findByText(/aramayı daraltın/)).toBeInTheDocument()
+    await user.clear(box)
+    await user.type(box, 'hata')
+    expect(await within(dialog).findByText(/Arama şu anda yapılamadı/)).toBeInTheDocument()
   })
 })
 
